@@ -5,7 +5,8 @@ import frappe
 from frappe import _
 
 def execute(filters=None):
-	conditions = get_condition(filters)
+	conditions_1 = get_condition(filters, do_field="t.do_no", sales_order_field="do.sales_order")
+	conditions_2 = get_condition(filters, do_field="t.no_do_2", sales_order_field="do2.sales_order")
 	columns = get_columns(filters)
 	data = []
 
@@ -58,7 +59,7 @@ def execute(filters=None):
 		WHERE
 			t.docstatus = 1
 			AND t.`type` = 'Dispatch'
-			{conditions}
+			{conditions_1}
 
 		UNION ALL
 
@@ -89,7 +90,7 @@ def execute(filters=None):
 			AND t.`type` = 'Dispatch'
 			AND t.no_do_2 IS NOT NULL
 			AND t.no_do_2 != ''
-			{conditions}
+			{conditions_2}
 
 		ORDER BY produk, tanggal;
 	""", filters, as_dict=True)
@@ -138,7 +139,7 @@ def execute(filters=None):
 
 	return columns, data
 
-def get_condition(filters):
+def get_condition(filters, do_field="t.do_no", sales_order_field="do.sales_order"):
 	conditions = ""
 
 	if filters.get("company"):
@@ -148,10 +149,10 @@ def get_condition(filters):
 		conditions += " AND t.unit = %(unit)s"
 
 	if filters.get("no_kontrak"):
-		conditions += " AND do.sales_order = %(no_kontrak)s"
+		conditions += f" AND {sales_order_field} = %(no_kontrak)s"
 
 	if filters.get("no_do"):
-		conditions += " AND t.do_no = %(no_do)s"
+		conditions += f" AND {do_field} = %(no_do)s"
 
 	if filters.get("produk"):
 		conditions += " AND t.nama_barang LIKE %(produk)s"
