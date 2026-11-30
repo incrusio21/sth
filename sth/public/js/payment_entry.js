@@ -756,7 +756,12 @@ frappe.ui.form.on("Payment Entry Reference", {
 			return;
 		}
 
-		if (row.reference_doctype !== "Ganti Rugi Lahan" || !row.reference_name) return;
+		if (!row.reference_name) return;
+
+		if (row.reference_doctype !== "Ganti Rugi Lahan") {
+			alokasikan_baris_reference(frm, cdn);
+			return;
+		}
 
 		frappe.call({
 			method: "sth.legal.doctype.ganti_rugi_lahan.ganti_rugi_lahan.get_next_payment_schedule",
@@ -1003,6 +1008,36 @@ function alokasikan_sesuai_outstanding(frm) {
 
 		frm.refresh_field("references");
 		frm.events.set_total_allocated_amount(frm);
+	});
+}
+
+// Reference selain Sales Invoice / Purchase Invoice / Purchase Order / Ganti Rugi Lahan
+// yang dipilih manual: baris itu dialokasi sebesar outstanding-nya, lalu paid_amount
+// mengikuti total alokasi. outstanding diisi ERPNext lewat panggilan server di handler
+// reference_name bawaan (jalurnya berbeda per doctype: ERPNext, hrms, atau Payment
+// Settings), jadi alokasinya ditulis sesudah panggilan itu selesai, memakai angka yang
+// sama dengan yang tampil di baris.
+//
+// paid_amount diisi langsung, bukan lewat set_value, seperti apply_nota_piutang: set_value
+// memicu ERPNext membagi ulang alokasi dari baris teratas (alokasi parsial baris lama
+// tertukar), dan kalau akun bank belum dipilih kursnya 0 sehingga muncul baris Laba/Rugi
+// Selisih Kurs di deductions.
+function alokasikan_baris_reference(frm, cdn) {
+	frappe.after_ajax(() => {
+		const doc = frm.doc;
+		const row = (doc.references || []).find((d) => d.name === cdn);
+		if (!row || !row.reference_name) return;
+
+		row.allocated_amount = flt(row.outstanding_amount);
+		const total = doc.references.reduce((sum, d) => sum + flt(d.allocated_amount), 0);
+
+		doc.paid_amount = doc.received_amount = total;
+		doc.base_paid_amount = flt(total * flt(doc.source_exchange_rate || 1), precision("base_paid_amount"));
+		doc.base_received_amount = flt(total * flt(doc.target_exchange_rate || 1), precision("base_received_amount"));
+
+		frm.refresh_fields(["references", "paid_amount", "received_amount", "base_paid_amount", "base_received_amount"]);
+		frm.events.set_total_allocated_amount(frm);
+		frm.dirty();
 	});
 }
 
