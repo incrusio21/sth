@@ -1318,9 +1318,15 @@ def get_reference_details_by_payment_settings(reference_doctype, reference_name,
 	ref_doc = frappe.get_doc(reference_doctype, reference_name)
 	# company_currency = ref_doc.get("company_currency") or erpnext.get_company_currency(ref_doc.company)
 
-	total_amount, exchange_rate = ref_doc.grand_total, 1
-
 	outstanding_amount = ref_doc.get("outstanding_amount")
+
+	# tidak semua doctype di Payment Settings punya grand_total; PDO menyimpannya di grand_total_pdo
+	total_amount = ref_doc.get("grand_total")
+	if total_amount is None:
+		total_amount = ref_doc.get("grand_total_pdo")
+	if total_amount is None:
+		total_amount = outstanding_amount
+	exchange_rate = 1
 
 	return frappe._dict(
 		{

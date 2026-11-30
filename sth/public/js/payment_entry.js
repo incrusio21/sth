@@ -1029,7 +1029,10 @@ function alokasikan_baris_reference(frm, cdn) {
 		if (!row || !row.reference_name) return;
 
 		row.allocated_amount = flt(row.outstanding_amount);
-		const total = doc.references.reduce((sum, d) => sum + flt(d.allocated_amount), 0);
+		const total = flt(
+			doc.references.reduce((sum, d) => sum + flt(d.allocated_amount), 0),
+			precision("paid_amount")
+		);
 
 		doc.paid_amount = doc.received_amount = total;
 		doc.base_paid_amount = flt(total * flt(doc.source_exchange_rate || 1), precision("base_paid_amount"));
