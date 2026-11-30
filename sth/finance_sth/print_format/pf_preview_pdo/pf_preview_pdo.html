@@ -21,6 +21,7 @@ pdo.posting_date BETWEEN
 DATE_SUB(DATE_FORMAT(ref.posting_date, '%%Y-%%m-01'), INTERVAL 1 MONTH)
 AND LAST_DAY(ref.posting_date)
 AND pdo.unit = ref.unit
+AND (pdo.docstatus = 1 OR pdo.name = ref.name)
 ORDER BY pdo.posting_date, pdo.name
 """, (pdo_name,), as_dict=1) %}
 
@@ -41,6 +42,7 @@ pdo.posting_date BETWEEN
 DATE_SUB(DATE_FORMAT(ref.posting_date, '%%Y-%%m-01'), INTERVAL 1 MONTH)
 AND LAST_DAY(ref.posting_date)
 AND pdo.unit = ref.unit
+AND (pdo.docstatus = 1 OR pdo.name = ref.name)
 AND pdct.jenis = 'Saldo'
 ORDER BY pdo.posting_date, pdo.name
 """, (pdo_name,), as_dict=1) %}
@@ -74,6 +76,7 @@ pdo.posting_date BETWEEN
 DATE_SUB(DATE_FORMAT(ref.posting_date, '%%Y-%%m-01'), INTERVAL 1 MONTH)
 AND LAST_DAY(ref.posting_date)
 AND pdo.unit = ref.unit
+AND (pdo.docstatus = 1 OR pdo.name = ref.name)
 ORDER BY pdo.posting_date, pdo.name
 """, (pdo_name,), as_dict=1) %}
 
@@ -94,6 +97,7 @@ pdo.posting_date BETWEEN
 DATE_SUB(DATE_FORMAT(ref.posting_date, '%%Y-%%m-01'), INTERVAL 1 MONTH)
 AND LAST_DAY(ref.posting_date)
 AND pdo.unit = ref.unit
+AND (pdo.docstatus = 1 OR pdo.name = ref.name)
 AND pdct.jenis IN ('Kas', 'Bank')
 ORDER BY pdo.posting_date, pdo.name
 """, (pdo_name,), as_dict=1) %}
@@ -123,6 +127,7 @@ pdo.posting_date BETWEEN
 DATE_SUB(DATE_FORMAT(ref.posting_date, '%%Y-%%m-01'), INTERVAL 1 MONTH)
 AND LAST_DAY(ref.posting_date)
 AND pdo.unit = ref.unit
+AND (pdo.docstatus = 1 OR pdo.name = ref.name)
 ORDER BY pdo.posting_date, pdo.name
 """, (pdo_name,), as_dict=1) %}
 
@@ -155,6 +160,7 @@ pdo.posting_date BETWEEN
 DATE_SUB(DATE_FORMAT(ref.posting_date, '%%Y-%%m-01'), INTERVAL 1 MONTH)
 AND LAST_DAY(ref.posting_date)
 AND pdo.unit = ref.unit
+AND (pdo.docstatus = 1 OR pdo.name = ref.name)
 ORDER BY pdo.posting_date, pdo.name
 """, (pdo_name,), as_dict=1) %}
 
@@ -207,6 +213,15 @@ Kalau fiscal_year/months kosong, fallback ke bulan posting_date. #}
 {% endif %}
 {% endfor %}
 {% set months = month_set.months | sort %}
+
+{# [BARU] Buang data dari bulan yang tidak ditampilkan (selain previous_month & current_month)
+supaya tidak muncul baris kosong (item yang hanya ada di bulan lain). #}
+{% set balance_data = balance_data | selectattr('period', 'in', months) | list %}
+{% set dc_saldo_data = dc_saldo_data | selectattr('period', 'in', months) | list %}
+{% set kas_data = kas_data | selectattr('period', 'in', months) | list %}
+{% set dc_data = dc_data | selectattr('period', 'in', months) | list %}
+{% set bbm_data = bbm_data | selectattr('period', 'in', months) | list %}
+{% set pd_data = pd_data | selectattr('period', 'in', months) | list %}
 
 {# ========================= MACRO HELPERS ========================= #}
 
