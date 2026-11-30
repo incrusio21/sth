@@ -123,6 +123,8 @@ class PaymentEntry(EmployeePaymentEntry):
 		self._payment_settings = get_payment_settings()
 
 	def validate(self):
+		self.tolak_reference_pdo()
+
 		for row in self.references:
 			if row.reference_doctype == "Pengajuan Panen Kontanan":
 				single_doc = frappe.get_single("Plantation Settings")
@@ -150,6 +152,24 @@ class PaymentEntry(EmployeePaymentEntry):
 		self.validate_pengembalian_uang_muka_po()
 		validate_pembayaran_payroll(self)
 		self.hitung_ulang_taxes()
+
+	def tolak_reference_pdo(self):
+		"""PDO tidak boleh dibayar lewat baris references.
+
+		PDO tidak membuat Payment Ledger Entry sendiri, jadi update_voucher_outstanding
+		menghitung outstanding-nya 0 saat submit maupun cancel, dan outstanding per
+		jenis (bahan bakar, kas, dst.) tidak terpotong. Pembayaran PDO lewat
+		tipe_transfer PDO / Realisasi PDO dan tabel payment_voucher_kas_pdo.
+		"""
+		baris = [str(d.idx) for d in self.get("references") if d.reference_doctype == "Permintaan Dana Operasional"]
+		if baris:
+			frappe.throw(
+				_(
+					"Baris reference {0}: Permintaan Dana Operasional tidak bisa dibayar lewat tabel references. "
+					"Buat Payment Entry dari PDO-nya."
+				).format(", ".join(baris)),
+				title=_("Reference PDO Ditolak"),
+			)
 
 	def hitung_ulang_taxes(self):
 		"""Baris taxes dihitung ulang di server sebelum disimpan.
