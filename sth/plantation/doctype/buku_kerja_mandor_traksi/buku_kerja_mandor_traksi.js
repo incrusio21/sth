@@ -381,6 +381,14 @@ sth.plantation.BukuKerjaMandorTraksi = class BukuKerjaMandorTraksi extends sth.p
 			};
 		});
 
+		this.frm.set_query("divisi", function (doc) {
+			return {
+				filters: {
+					unit: ["=", doc.unit_task],
+				}
+			};
+		});
+
 		this.frm.set_query("kegiatan", "task", function (doc) {
 			if (!doc.unit) {
 				frappe.throw(__("Pilih Unit terlebih dahulu sebelum memilih Kegiatan."))

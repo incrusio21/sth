@@ -998,6 +998,9 @@ def get_filtered_employees_custom(
 			)
 		)
 
+	if filters.get("unit"):
+			conditions &= (Employee.unit == filters.unit)
+
 	query = (
 		frappe.qb.from_(Employee)
 		.join(SalaryStructureAssignment)
@@ -1007,6 +1010,7 @@ def get_filtered_employees_custom(
 
 	if filters.get("payroll_kategori"):
 		query = query.where(Employee.payroll_kategori == filters.payroll_kategori)
+		
 
 	if filters.tipe_salary == "Pesangon":
 		Pesangon = frappe.qb.DocType("Pesangon")

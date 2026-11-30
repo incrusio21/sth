@@ -5,5 +5,5 @@
 from frappe.model.document import Document
 
 
-class JenisPotonganAccounts(Document):
+class JenisPotonganDetails(Document):
 	pass

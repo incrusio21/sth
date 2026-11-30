@@ -17,6 +17,31 @@ frappe.ui.form.on("Payment Entry", {
 		});
 	},
 
+	beneficary_account: function (frm) {
+		const account = frm.doc.beneficary_account;
+
+		frm.set_value("no_rekening_tujuan_2", account || "");
+
+		if (!account) return;
+
+		frappe.db.get_value("Bank Account", account, "unit")
+			.then(r => {
+				const unit = r.message && r.message.unit;
+
+				if (unit) {
+					frm.set_value("unit_tujuan_2", unit);
+				}
+			});
+	},
+
+	unit_tujuan: function (frm) {
+		frm.set_value("unit_tujuan_2", frm.doc.unit_tujuan || "");
+	},
+
+	nama_pemilik_rekening: function (frm) {
+		frm.set_value("nama_pemilik_rekening_2", frm.doc.nama_pemilik_rekening || "");
+	},
+
 	before_workflow_action: async function (frm) {
 		if (
 			frm.doc.workflow_state === "Butuh Persetujuan 2" &&

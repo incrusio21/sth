@@ -14,7 +14,7 @@
    "creation": "2026-11-27 23:00:00.000000",
    "default": "0",
    "depends_on": null,
-   "description": "Jumlah Attendance di periode ini dengan Leave Type bercentang Tanpa Allocation (mis. Sakit R Jalan, Sakit R Inap).",
+   "description": "Jumlah Attendance di periode ini dengan Leave Type bercentang Hari Sakit (mis. Sakit R Jalan, Sakit R Inap).",
    "docstatus": 0,
    "dt": "Salary Slip",
    "fetch_from": null,
