@@ -4,29 +4,30 @@ from erpnext.setup.doctype.employee.employee import is_holiday
 
 
 def unit_attendance_otomatis():
-	"""Unit Plantation, Plasma atau Mill yang bukan HO/RO."""
+	"""Semua unit HO/RO, Plantation, Plasma atau Mill. Kembalikan (semua, ho)."""
 	units = frappe.get_all(
 		"Unit",
 		fields=["name", "ho", "plantation", "plasma", "mill"],
 	)
-	return [
-		u.name
-		for u in units
-		if not u.ho and (u.plantation or u.plasma or u.mill)
-	]
+	semua = [u.name for u in units if u.ho or u.plantation or u.plasma or u.mill]
+	ho = {u.name for u in units if u.ho}
+	return semua, ho
 
 
 def isi_attendance_otomatis(start_date, end_date, dry_run=1):
-	"""Isi Attendance Present untuk karyawan di unit non HO/RO.
+	"""Isi Attendance Present untuk karyawan STAFF.
 
-	Hari libur, hari sebelum join / sesudah relieving, hari yang sudah ada
-	Attendance-nya, dan hari yang tercakup cuti disetujui dilewati.
+	Unit non HO/RO: semua hari kalender diisi.
+	Unit HO/RO: hanya hari libur (weekend dan hari libur) yang diisi, hari kerja
+	dibiarkan sesuai attendance asli.
+	Dilewati: sebelum join, sesudah relieving, hari yang sudah ada Attendance,
+	dan hari yang tercakup cuti disetujui.
 	dry_run=1 hanya menghitung, tidak menyimpan apa pun.
 	"""
 	start_date, end_date = getdate(start_date), getdate(end_date)
 	dry_run = int(dry_run)
 
-	units = unit_attendance_otomatis()
+	units, ho_units = unit_attendance_otomatis()
 	if not units:
 		return "Tidak ada unit yang memenuhi syarat"
 
@@ -34,11 +35,16 @@ def isi_attendance_otomatis(start_date, end_date, dry_run=1):
 		"Employee",
 		filters={
 			"unit": ("in", units),
-			"status": "Active",
+			"status": ("!=", "Inactive"),
 			"payroll_kategori": "STAFF",
+			"date_of_joining": ("<=", end_date),
 		},
-		fields=["name", "company", "date_of_joining", "relieving_date"],
+		fields=["name", "company", "unit", "date_of_joining", "relieving_date"],
 	)
+	employees = [
+		e for e in employees
+		if not e.relieving_date or e.relieving_date >= start_date
+	]
 
 	dibuat = dilewati = 0
 	for emp in employees:
@@ -49,8 +55,8 @@ def isi_attendance_otomatis(start_date, end_date, dry_run=1):
 				continue
 			if emp.relieving_date and tanggal > emp.relieving_date:
 				continue
-			#if is_holiday(emp.name, tanggal):
-			#	continue
+			if emp.unit in ho_units and not is_holiday(emp.name, tanggal):
+				continue
 
 			sudah_ada = frappe.db.exists(
 				"Attendance",
