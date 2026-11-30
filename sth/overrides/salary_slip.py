@@ -829,7 +829,7 @@ class SalarySlip(SalarySlip):
 			self._get_7th_day_off_attendance_days() if emp_doc.designation == "NS30" else 0
 		)
 		self.total_hari_dinas = self._get_dinas_days()
-		self.attendance_tidak_present_include_gaji_pokok = self._get_hari_libur_attendance_days()
+		self.attendance_tidak_present_include_gaji_pokok = self._get_hari_sakit_attendance_days()
 
 		end_date = getdate(self.actual_end_date)
 		last_day_of_month = monthrange(end_date.year, end_date.month)[1]
@@ -998,15 +998,15 @@ class SalarySlip(SalarySlip):
 
 		return query.run()[0][0]
 
-	def _get_hari_libur_attendance_days(self) -> float:
-		"""Jumlah Attendance yang Leave Type-nya bercentang Hari Libur.
+	def _get_hari_sakit_attendance_days(self) -> float:
+		"""Jumlah Attendance yang Leave Type-nya bercentang Hari Sakit.
 
 		Tidak masuk (mis. Sakit R Jalan / R Inap) tapi gaji pokoknya tetap
 		dibayar. Dulu patokannya Tanpa Allocation, yang sebenarnya hanya soal
 		Leave Application. Status sengaja tidak disaring: Attendance lama yang
 		status-nya masih berisi nama Leave Type tetap terhitung lewat leave_type-nya.
 		"""
-		if not frappe.get_meta("Leave Type").has_field("hari_libur"):
+		if not frappe.get_meta("Leave Type").has_field("hari_sakit"):
 			return 0
 
 		Attendance = frappe.qb.DocType("Attendance")
@@ -1020,7 +1020,7 @@ class SalarySlip(SalarySlip):
 				(Attendance.attendance_date.between(self.actual_start_date, self.actual_end_date))
 				& (Attendance.employee == self.employee)
 				& (Attendance.docstatus == 1)
-				& (LeaveType.hari_libur == 1)
+				& (LeaveType.hari_sakit == 1)
 			)
 		)
 
