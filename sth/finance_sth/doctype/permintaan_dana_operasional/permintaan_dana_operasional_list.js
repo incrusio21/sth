@@ -55,15 +55,15 @@ frappe.listview_settings["Permintaan Dana Operasional"] = {
 				fieldtype: "Link",
 				options: "Fiscal Year",
 				reqd: 1,
-				get_query() {
-					const current_year = frappe.datetime.get_today().split("-")[0];
+				// get_query() {
+				// 	const current_year = frappe.datetime.get_today().split("-")[0];
 
-					return {
-						filters: {
-							name: current_year
-						}
-					};
-				}
+				// 	return {
+				// 		filters: {
+				// 			name: current_year
+				// 		}
+				// 	};
+				// }
 			},
 		];
 
