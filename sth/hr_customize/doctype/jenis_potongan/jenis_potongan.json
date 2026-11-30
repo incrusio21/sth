@@ -7,6 +7,7 @@
  "engine": "InnoDB",
  "field_order": [
   "header_section",
+  "column_break_treq",
   "salary_component",
   "default_rate",
   "column_break_evzb",
@@ -24,6 +25,7 @@
   {
    "fieldname": "default_rate",
    "fieldtype": "Currency",
+   "hidden": 1,
    "label": "Default Rate"
   },
   {
@@ -41,24 +43,28 @@
   {
    "fieldname": "section_break_imaw",
    "fieldtype": "Section Break",
-   "hidden": 1
+   "label": "Rate Details"
   },
   {
    "fieldname": "potongan_accounts",
    "fieldtype": "Table",
    "label": "Potongan Accounts",
-   "options": "Jenis Potongan Accounts"
+   "options": "Jenis Potongan Details"
   },
   {
    "fieldname": "header_section",
    "fieldtype": "Section Break",
    "label": "Header"
+  },
+  {
+   "fieldname": "column_break_treq",
+   "fieldtype": "Column Break"
   }
  ],
  "grid_page_length": 50,
  "index_web_pages_for_search": 1,
  "links": [],
- "modified": "2026-10-29 13:27:23.300776",
+ "modified": "2026-11-30 11:06:10.344966",
  "modified_by": "Administrator",
  "module": "HR Customize",
  "name": "Jenis Potongan",

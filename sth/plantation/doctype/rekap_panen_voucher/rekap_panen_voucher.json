@@ -27,7 +27,8 @@
    "in_list_view": 1,
    "label": "Voucher No",
    "options": "voucher_type",
-   "read_only": 1
+   "read_only": 1,
+   "reqd": 1
   },
   {
    "fieldname": "column_break_cfzt",
@@ -52,7 +53,7 @@
  "index_web_pages_for_search": 1,
  "istable": 1,
  "links": [],
- "modified": "2026-08-06 14:38:12.802999",
+ "modified": "2026-11-26 13:50:03.330462",
  "modified_by": "Administrator",
  "module": "Plantation",
  "name": "Rekap Panen Voucher",

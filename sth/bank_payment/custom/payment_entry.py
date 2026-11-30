@@ -55,13 +55,6 @@ def is_mandiri_kcm(account):
         )
     )
 
-def set_requires_mandiri_kcm(doc, method=None):
-    doc.custom_requires_mandiri_kcm = int(
-        doc.mode_of_payment == "Bank Draft"
-        and doc.payment_type in ["Pay", "Internal Transfer"]
-        and is_mandiri_kcm(doc.paid_from)
-    )
-
 
 def get_mandiri_kcm_data(doc):
 
@@ -530,11 +523,21 @@ def get_next_day():
 def debug_requires_mandiri_kcm(payment_entry):
     doc = frappe.get_doc("Payment Entry", payment_entry)
 
+    is_kcm = is_mandiri_kcm(doc.paid_from)
+
+    calculated_value = int(
+        doc.mode_of_payment == "Bank Draft"
+        and doc.payment_type in ["Pay", "Internal Transfer"]
+        and is_kcm
+    )
+
     return {
         "name": doc.name,
         "mode_of_payment": doc.mode_of_payment,
         "payment_type": doc.payment_type,
         "paid_from": doc.paid_from,
-        "is_mandiri_kcm": is_mandiri_kcm(doc.paid_from),
-        "requires_mandiri_kcm": doc.requires_mandiri_kcm,
+        "is_mandiri_kcm": is_kcm,
+        "stored_value": doc.requires_mandiri_kcm,
+        "calculated_value": calculated_value,
+        "is_mismatch": doc.requires_mandiri_kcm != calculated_value,
     }
