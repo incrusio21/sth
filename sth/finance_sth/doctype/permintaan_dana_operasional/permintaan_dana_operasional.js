@@ -684,20 +684,15 @@ function set_field_properties(frm, cdt, cdn, jenis) {
 	if (!grid_row) return;
 
 	if (jenis == 'Kas' || jenis == 'Bank') {
-		grid_row.toggle_editable('amount', true);
+		// sama dengan hide_revisi_field: revisi hanya diisi saat Butuh Persetujuan
+		const butuh = butuh_persetujuan(frm);
+		grid_row.toggle_editable('amount', !butuh);
+		grid_row.toggle_editable('revised_amount', butuh);
 		grid_row.toggle_editable('cash_bank_balance_adjustment', false);
 
-		frappe.model.set_df_property(cdt, 'amount', 'read_only', 0, cdn);
+		frappe.model.set_df_property(cdt, 'amount', 'read_only', butuh ? 1 : 0, cdn);
+		frappe.model.set_df_property(cdt, 'revised_amount', 'read_only', butuh ? 0 : 1, cdn);
 		frappe.model.set_df_property(cdt, 'cash_bank_balance_adjustment', 'read_only', 1, cdn);
-
-		if (frm.doc.workflow_state == "Waiting For Assisten Approval" || frm.doc.workflow_state == "Waiting For Director Approval") {
-			grid_row.toggle_editable('revised_amount', true);
-			frappe.model.set_df_property(cdt, 'revised_amount', 'read_only', 0, cdn);
-		}
-		else {
-			grid_row.toggle_editable('revised_amount', true);
-			frappe.model.set_df_property(cdt, 'revised_amount', 'read_only', 0, cdn);
-		}
 
 	} else if (jenis === 'Saldo') {
 		grid_row.toggle_editable('amount', false);
@@ -1076,75 +1071,32 @@ function muat_uang_muka(frm, dialog) {
 	).then(selesai);
 }
 
+// Selama workflow_state mengandung "Butuh Persetujuan", approver mengisi kolom revisi
+// dan nilai pengajuan dikunci; di luar itu sebaliknya. Nilai pengajuan Kas dan Bahan
+// Bakar selalu read only (diisi lewat popup, lihat make_pdo_*_readonly), jadi tidak
+// pernah dibuka di sini.
+const KOLOM_PENGAJUAN_REVISI = {
+	pdo_bahan_bakar: { asli: [], revisi: ["revised_plafon", "revised_unit_price", "revised_price_total"] },
+	pdo_perjalanan_dinas: { asli: ["hari_dinas", "plafon"], revisi: ["revised_duty_day", "revised_plafon"] },
+	pdo_kas: { asli: [], revisi: ["revised_qty", "revised_price"] },
+	pdo_non_pdo: { asli: ["qty", "price"], revisi: ["revised_qty", "revised_price"] },
+	pdo_dana_cadangan: { asli: ["amount"], revisi: ["revised_amount"] },
+};
+
+function butuh_persetujuan(frm) {
+	return (frm.doc.workflow_state || "").includes("Butuh Persetujuan");
+}
+
 function hide_revisi_field(frm) {
-	if (frm.doc.workflow_state == "Waiting For Assisten Approval" || frm.doc.workflow_state == "Waiting For Director Approval") {
+	const butuh = butuh_persetujuan(frm);
 
-		frm.fields_dict['pdo_bahan_bakar'].grid.update_docfield_property(
-			'revised_plafon', 'read_only', 0
-		);
-		frm.fields_dict['pdo_bahan_bakar'].grid.update_docfield_property(
-			'revised_unit_price', 'read_only', 0
-		);
-		frm.fields_dict['pdo_bahan_bakar'].grid.update_docfield_property(
-			'revised_price_total', 'read_only', 0
-		);
+	for (const [table, kolom] of Object.entries(KOLOM_PENGAJUAN_REVISI)) {
+		const grid = frm.fields_dict[table] && frm.fields_dict[table].grid;
+		if (!grid) continue;
 
-		frm.fields_dict['pdo_perjalanan_dinas'].grid.update_docfield_property(
-			'revised_duty_day', 'read_only', 0
-		);
-		frm.fields_dict['pdo_perjalanan_dinas'].grid.update_docfield_property(
-			'revised_plafon', 'read_only', 0
-		);
-
-		frm.fields_dict['pdo_kas'].grid.update_docfield_property(
-			'revised_qty', 'read_only', 0
-		);
-		frm.fields_dict['pdo_kas'].grid.update_docfield_property(
-			'revised_price', 'read_only', 0
-		);
-
-		frm.fields_dict['pdo_dana_cadangan'].grid.update_docfield_property(
-			'revised_amount', 'read_only', 0
-		);
-
-		frm.refresh_field('pdo_bahan_bakar');
-		frm.refresh_field('pdo_perjalanan_dinas');
-		frm.refresh_field('pdo_kas');
-		frm.refresh_field('pdo_dana_cadangan');
-	}
-	else {
-		frm.fields_dict['pdo_bahan_bakar'].grid.update_docfield_property(
-			'revised_plafon', 'read_only', 1
-		);
-		frm.fields_dict['pdo_bahan_bakar'].grid.update_docfield_property(
-			'revised_unit_price', 'read_only', 1
-		);
-		frm.fields_dict['pdo_bahan_bakar'].grid.update_docfield_property(
-			'revised_price_total', 'read_only', 1
-		);
-
-		frm.fields_dict['pdo_perjalanan_dinas'].grid.update_docfield_property(
-			'revised_duty_day', 'read_only', 1
-		);
-		frm.fields_dict['pdo_perjalanan_dinas'].grid.update_docfield_property(
-			'revised_plafon', 'read_only', 1
-		);
-
-		frm.fields_dict['pdo_kas'].grid.update_docfield_property(
-			'revised_qty', 'read_only', 1
-		);
-		frm.fields_dict['pdo_kas'].grid.update_docfield_property(
-			'revised_price', 'read_only', 1
-		);
-
-		frm.fields_dict['pdo_dana_cadangan'].grid.update_docfield_property(
-			'revised_amount', 'read_only', 1
-		);
-
-		frm.refresh_field('pdo_bahan_bakar');
-		frm.refresh_field('pdo_perjalanan_dinas');
-		frm.refresh_field('pdo_kas');
-		frm.refresh_field('pdo_dana_cadangan');
+		kolom.revisi.forEach((f) => grid.update_docfield_property(f, "read_only", butuh ? 0 : 1));
+		kolom.asli.forEach((f) => grid.update_docfield_property(f, "read_only", butuh ? 1 : 0));
+		frm.refresh_field(table);
 	}
 }
 
