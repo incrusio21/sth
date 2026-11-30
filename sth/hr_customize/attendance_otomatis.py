@@ -49,8 +49,8 @@ def isi_attendance_otomatis(start_date, end_date, dry_run=1):
 				continue
 			if emp.relieving_date and tanggal > emp.relieving_date:
 				continue
-			if is_holiday(emp.name, tanggal):
-				continue
+			#if is_holiday(emp.name, tanggal):
+			#	continue
 
 			sudah_ada = frappe.db.exists(
 				"Attendance",

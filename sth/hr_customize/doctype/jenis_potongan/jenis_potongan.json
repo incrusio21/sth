@@ -43,12 +43,12 @@
   {
    "fieldname": "section_break_imaw",
    "fieldtype": "Section Break",
-   "label": "Rate Details"
+   "label": "Details"
   },
   {
    "fieldname": "potongan_accounts",
    "fieldtype": "Table",
-   "label": "Potongan Accounts",
+   "label": "Rate Details",
    "options": "Jenis Potongan Details"
   },
   {
@@ -64,7 +64,7 @@
  "grid_page_length": 50,
  "index_web_pages_for_search": 1,
  "links": [],
- "modified": "2026-11-30 11:06:10.344966",
+ "modified": "2026-11-30 11:38:25.697380",
  "modified_by": "Administrator",
  "module": "HR Customize",
  "name": "Jenis Potongan",
