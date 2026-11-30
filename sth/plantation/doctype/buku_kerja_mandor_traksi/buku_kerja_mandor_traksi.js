@@ -142,6 +142,7 @@ frappe.ui.form.on("Detail BKM Traksi Kegiatan", {
 		data.blok = frm.doc.blok
 		data.batch = frm.doc.batch
 		data.project = frm.doc.project
+		data.unit = frm.doc.unit_task
 
 		let index = data.idx - 1
 		data.kmhm_awal = index == 0 ? frm.doc.kmhm_awal : 

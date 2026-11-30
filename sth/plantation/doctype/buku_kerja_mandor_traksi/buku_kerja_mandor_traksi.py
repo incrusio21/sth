@@ -3,7 +3,7 @@
 
 import json
 import frappe
-from frappe.utils import cstr, floor, flt, get_datetime
+from frappe.utils import cstr, floor, flt, get_datetime, sbool
 from frappe.query_builder.functions import IfNull
 
 import erpnext
@@ -134,14 +134,14 @@ class BukuKerjaMandorTraksi(BukuKerjaMandorController):
 			tk.last_name = tk.name
 
 			tk.premi_heavy_equipment = 0
-			premi = kategori_alat.get("premi", {"unit": self.unit})
-			if not premi:
-				premi = kategori_alat.get("premi", {"unit": False})
-
-			if premi:
+			premi_unit = kategori_alat.get("premi")
+			if premi_unit:
 				selisih_kmhm = tk.kmhm_akhir - kmhm_akhir
 				last_end = 0
-				for premi in kategori_alat.premi:
+				for premi in premi_unit:
+					if premi.unit != (tk.unit or self.unit):
+						continue
+					
 					# hentikan jika selisih sudah lebih kecil sama dengan 0
 					if selisih_kmhm < (premi.start_time - last_end):
 						break
@@ -605,7 +605,7 @@ class BukuKerjaMandorTraksi(BukuKerjaMandorController):
 				amount += t.amount
 
 			premi_amount  = 0
-			if self.tipe_master_kendaraan in ("Alat Berat"):
+			if self.tipe_master_kendaraan in ("Alat Berat") and t.premi_heavy_equipment:
 				premi_amount += flt(t.premi_heavy_equipment)
 			else:
 				premi_amount = flt((t.hasil_kerja or 0) * 
@@ -680,71 +680,19 @@ def get_details_employee(childrens, posting_date, new_employee=None):
 
 @frappe.whitelist()
 def get_details_kegiatan(childrens, company, unit, update_upah=True):
-	if isinstance(childrens, str):
-		childrens = json.loads(childrens)
-	
-	# load detail kegiatan
-	def _get_kegiatan_upah(unit=None):
-		k_company = frappe.qb.DocType("Kegiatan Company")
-		kegiatan = frappe.qb.DocType("Kegiatan")
+	childrens = frappe.parse_json(childrens)
+	if not childrens:
+		return childrens
 
-		query = (
-			frappe.qb.from_(k_company)
-			.inner_join(kegiatan)
-			.on(k_company.parent == kegiatan.name)
-			.select(
-				k_company.parent, IfNull(k_company.position, "Operator"), kegiatan.traksi_type,
-				k_company.account, k_company.use_basic_salary, k_company.rupiah_basis, 
-				k_company.volume_basis, k_company.workday, k_company.holiday,
-				k_company.workday_base, k_company.holiday_base
-			)
-			.where(
-				(k_company.company == company) &
-				(k_company.parent.isin([d.get("kegiatan") for d in childrens]))
-			)
-		)
-
-		if unit:
-			query = query.where(k_company.unit == unit)
-		else:
-			query = query.where(IfNull(k_company.unit, "") == "")
-
-		result = query.run() 
-		ress = {}
-		for (
-			parent, position, traksi_type, account, use_basic_salary, rupiah_basis,
-			volume_basis, workday, holiday, workday_base, holiday_base
-		) in result:
-			data = ress.setdefault(parent, {"position": {}})
-			
-			# jika kegiatan operator maka d anggap kegiatan utama
-			if position == "Operator":
-				data.update({
-					"traksi_type": traksi_type,
-					"kegiatan_account": account,
-					"use_basic_salary": use_basic_salary,
-					"rupiah_basis": rupiah_basis,
-				})
-
-			data["position"][position] = frappe._dict({
-				"volume_basis": volume_basis,
-				"workday": workday,
-				"holiday": holiday,
-				"ump_as_workday": workday_base,
-				"ump_as_holiday": holiday_base,
-			})
-
-
-		return ress
-	
-	kegiatan_details = _get_kegiatan_upah()
-	kegiatan_details.update(_get_kegiatan_upah(unit))
+	update_upah = sbool(update_upah)
+	details = _get_kegiatan_details(company, {d.get("kegiatan") for d in childrens})
 
 	for ch in childrens:
-		upah = ch.get("upah_hasil")
-		kc = kegiatan_details.get(ch.get("kegiatan")) or {}
+		kegiatan = ch.get("kegiatan")
+		kc = details.get((kegiatan, ch.get("unit") or unit)) or details.get((kegiatan, "")) or {}
 
-		upah_kegiatan = not kc.get("use_basic_salary", 0)
+		upah_kegiatan = not kc.get("use_basic_salary")
+		upah = ch.get("upah_hasil")
 		if update_upah:
 			upah = kc.get("rupiah_basis", 0) if upah_kegiatan else 0
 
@@ -754,11 +702,58 @@ def get_details_kegiatan(childrens, company, unit, update_upah=True):
 			"kegiatan_account": kc.get("kegiatan_account"),
 			"upah_kegiatan": upah_kegiatan,
 			"amount": flt(upah) * flt(ch.get("hasil_kerja")),
-			"company_details": json.dumps(kc.get("position", {}))
+			"company_details": json.dumps(kc.get("position", {})),
 		})
 
-	
 	return childrens
+
+
+def _get_kegiatan_details(company, kegiatan_list):
+	kc = frappe.qb.DocType("Kegiatan Company")
+	k = frappe.qb.DocType("Kegiatan")
+
+	rows = (
+		frappe.qb.from_(kc)
+		.inner_join(k).on(kc.parent == k.name)
+		.select(
+			kc.parent,
+			IfNull(kc.unit, "").as_("unit"),
+			IfNull(kc.position, "Operator").as_("position"),
+			k.traksi_type,
+			kc.account,
+			kc.use_basic_salary,
+			kc.rupiah_basis,
+			kc.volume_basis,
+			kc.workday,
+			kc.holiday,
+			kc.workday_base,
+			kc.holiday_base,
+		)
+		.where((kc.company == company) & kc.parent.isin(list(kegiatan_list)))
+	).run(as_dict=True)
+
+	result = {}
+	for r in rows:
+		data = result.setdefault((r.parent, r.unit), {"position": {}})
+
+		# posisi Operator dianggap kegiatan utama
+		if r.position == "Operator":
+			data.update(
+				traksi_type=r.traksi_type,
+				kegiatan_account=r.account,
+				use_basic_salary=r.use_basic_salary,
+				rupiah_basis=r.rupiah_basis,
+			)
+
+		data["position"][r.position] = {
+			"volume_basis": r.volume_basis,
+			"workday": r.workday,
+			"holiday": r.holiday,
+			"ump_as_workday": r.workday_base,
+			"ump_as_holiday": r.holiday_base,
+		}
+
+	return result
 
 @frappe.whitelist()
 @frappe.validate_and_sanitize_search_inputs
