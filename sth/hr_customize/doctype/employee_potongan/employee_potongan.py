@@ -112,10 +112,19 @@ class EmployeePotongan(AccountsController):
 
 	@frappe.whitelist()
 	def get_employee(self):
-		jenis_potongan = frappe.get_value(
-			"Jenis Potongan",
-			self.jenis_potongan,
-			"default_rate"
+		# jenis_potongan = frappe.get_value(
+		# 	"Jenis Potongan",
+		# 	self.jenis_potongan,
+		# 	"default_rate"
+		# )
+
+		jenis_potongan = frappe.db.get_value(
+			"Jenis Potongan Details",
+			{
+				"parent": self.jenis_potongan,
+				"company": self.company
+			},
+			"rate"
 		)
 
 		emp_list = frappe.db.sql("""

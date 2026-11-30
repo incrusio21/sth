@@ -60,7 +60,7 @@ sth.hr_customize.EmployeePotongan = class EmployeePotongan extends sth.plantatio
     // }
 
     jenis_potongan() {
-        this.get_accounts()
+        // this.get_accounts()
     }
 
     set_query_field() {
