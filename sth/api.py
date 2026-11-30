@@ -46,7 +46,7 @@ def create_sq():
 		child = doc_sq.append("items")
 		child.update(item_details)
 		child.description = items_data["desc"][idx]
-		child.custom_country = items_data["country"][idx]
+		child.country = items_data["country"][idx]
 		child.custom_merk = items_data["merk"][idx]
 		child.rate = items_data["rate"][idx]
 		child.qty = items_data["qty"][idx]
@@ -143,7 +143,7 @@ def get_table_data(args):
 		filters["supplier_quotation"] = args.list_sq
 
 	query = frappe.db.sql(f"""
-		SELECT DENSE_RANK() OVER (ORDER BY sqi.item_code) AS idx, sq.name AS doc_no, sq.status, sq.workflow_state ,sqi.name as item_id ,sqi.item_code as kode_barang, sqi.item_name nama_barang, i.`last_purchase_rate` AS harga_terakhir,i.`stock_uom` as satuan, sqi.notes as notes_sq,sqi.`custom_merk` as merk, sqi.`custom_country` as country,sqi.`description` as spesifikasi,sqi.`qty` as jumlah, sqi.`rate` as harga, sqi.`amount` as sub_total, s.supplier_name as supplier ,sqi.name as child_name
+		SELECT DENSE_RANK() OVER (ORDER BY sqi.item_code) AS idx, sq.name AS doc_no, sq.status, sq.workflow_state ,sqi.name as item_id ,sqi.item_code as kode_barang, sqi.item_name nama_barang, i.`last_purchase_rate` AS harga_terakhir,i.`stock_uom` as satuan, sqi.notes as notes_sq,sqi.`custom_merk` as merk, sqi.country,sqi.`description` as spesifikasi,sqi.`qty` as jumlah, sqi.`rate` as harga, sqi.`amount` as sub_total, s.supplier_name as supplier ,sqi.name as child_name
 		FROM `tabSupplier Quotation` sq
 		JOIN `tabSupplier Quotation Item` sqi ON sqi.parent = sq.name
 		JOIN `tabSupplier` s on s.name = sq.supplier
@@ -238,7 +238,7 @@ def get_sq_item_details(names):
 	format_names = [ f"'{d}'" for d in names ]
 	placeholders = ", ".join(format_names)
 	return frappe.db.sql(f"""
-		select sqi.item_code, sqi.item_name,sqi.custom_merk as merek,sqi.custom_country as country, 
+		select sqi.item_code, sqi.item_name,sqi.custom_merk as merek,sqi.country as country, 
 		sqi.description, sqi.qty, sqi.rate, sqi.amount, sq.name as doc_no,sq.supplier,sq.supplier_name
 		from `tabSupplier Quotation Item` sqi
 		join `tabSupplier Quotation` sq on sq.name = sqi.parent
@@ -286,7 +286,7 @@ def comparasion_create_sq(pr_sr,items):
 		child = new_doc.append("items")
 		child.update(item_details)
 		child.description = item["description"]
-		child.custom_country = item["country"]
+		child.country = item["country"]
 		child.custom_merk = item["merek"]
 		child.rate = item["rate"]
 		child.qty = item["qty"]
