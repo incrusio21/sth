@@ -265,6 +265,24 @@ frappe.ui.form.on("Payment Entry", {
 					if (doc.party_type && doc.party) {
 						filters.pay_to_recd_from = doc.party;
 					}
+				} else if (row.reference_doctype === "Ganti Rugi Lahan" && doc.party) {
+					if (doc.party_type === "Daftar Masyarakat") {
+						// GRL tidak punya field party; pemilik lahannya ada di items. Disamakan
+						// dengan validasi server (pemilik_lahan_grl): baris perangkat desa
+						// tidak dihitung, karena pemilik_lahan di sana orang perangkat desanya.
+						return {
+							filters: [
+								["Ganti Rugi Lahan", "docstatus", "=", 1],
+								["Ganti Rugi Lahan", "company", "=", doc.company],
+								["Ganti Rugi Lahan Item", "pemilik_lahan", "=", doc.party],
+								["Ganti Rugi Lahan Item", "perangkat_desa", "!=", "Ya"],
+							],
+						};
+					}
+
+					if (doc.party_type === "Employee") {
+						filters.employee = doc.party;
+					}
 				}
 
 				return { filters: filters };
