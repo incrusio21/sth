@@ -264,6 +264,12 @@ frappe.ui.form.on("Payment Entry", {
 
 		check_mandiri_kcm(frm);
 		toggle_paid_from_readonly(frm);
+
+		// Lihat pertahankan_unit_mode_of_payment.
+		if (frm.doc.__pasang_akun_unit_mop) {
+			delete frm.doc.__pasang_akun_unit_mop;
+			filter_bank_accounts(frm);
+		}
 		// make_pdo_preview(frm)
 	},
 
@@ -1891,6 +1897,7 @@ function show_pdo_selector(frm) {
 					callback: function (r) {
 						if (r.message) {
 							var doc = r.message;
+							pertahankan_unit_mode_of_payment(frm, doc);
 							frappe.model.sync(doc);
 							frappe.set_route('Form', 'Payment Entry', doc.name);
 						}
@@ -1999,6 +2006,7 @@ function show_penerimaan_pdo_selector(frm) {
 					callback: function (r) {
 						if (r.message) {
 							var doc = r.message;
+							pertahankan_unit_mode_of_payment(frm, doc);
 							frappe.model.sync(doc);
 							frappe.set_route('Form', 'Payment Entry', doc.name);
 						}
@@ -2427,6 +2435,7 @@ function show_tipe_dialog(frm, selected_name, tipe_options, kas_pdo_type, bahan_
 				callback: function (r) {
 					if (r.message) {
 						var doc = r.message;
+						pertahankan_unit_mode_of_payment(frm, doc);
 						frappe.model.sync(doc);
 						frappe.set_route('Form', 'Payment Entry', doc.name);
 					}
@@ -2520,7 +2529,8 @@ function isi_baris_realisasi(frm, selected_name, args) {
 			// Realisasi PDO selalu dibayar tunai. Mode of Payment-nya ditentukan di
 			// server dari type Cash, sama seperti PE yang dibuat dari tombol Realisasi
 			// di PDO (create_payment_voucher_alokasi), jadi namanya tidak dipatok "Kas".
-			if (r.message.mode_of_payment) {
+			// Mode of Payment yang sudah diisi tidak diganti saat PDO dipilih.
+			if (r.message.mode_of_payment && !frm.doc.mode_of_payment) {
 				frm.set_value('mode_of_payment', r.message.mode_of_payment);
 			}
 
@@ -2535,6 +2545,27 @@ function isi_baris_realisasi(frm, selected_name, args) {
 			muat_total_sudah_realisasi(frm);
 		}
 	});
+}
+
+// Unit dan Mode of Payment yang sudah diisi di form tidak berubah saat PDO dipilih.
+// PE dari PDO dibuat ulang di server (create_payment_voucher, _kebun, _alokasi)
+// dengan unit dan Mode of Payment bawaannya, jadi isian form ditulis kembali ke
+// dokumen baru sebelum dibuka. Kalau server tidak memasang Paid From (PV PDO unit
+// non-HO), akunnya dipasang dari unit + Mode of Payment ini begitu form terbuka,
+// sama seperti waktu keduanya diisi tangan.
+function pertahankan_unit_mode_of_payment(frm, doc) {
+	let diganti = false;
+
+	['unit', 'mode_of_payment'].forEach((field) => {
+		if (frm.doc[field] && doc[field] !== frm.doc[field]) {
+			doc[field] = frm.doc[field];
+			diganti = true;
+		}
+	});
+
+	if (diganti && !doc.paid_from) {
+		doc.__pasang_akun_unit_mop = 1;
+	}
 }
 
 function sum_payment_voucher_kas_pdo(frm) {
