@@ -582,7 +582,14 @@ class SthPurchaseInvoice(PurchaseInvoice):
 				bapp_doc, update_modified=update_modified
 			)
 
-		if self.invoice_type == "SPK" and self.document_no not in updated_bapp:
+		# PI pembayaran retensi mewarisi invoice_type SPK dari PI termin, tapi tidak
+		# menunjuk BAPP (document_no kosong) dan tidak menagih BAPP apa pun.
+		if (
+			self.invoice_type == "SPK"
+			and self.document_no
+			and not self.get("pembayaran_retensi")
+			and self.document_no not in updated_bapp
+		):
 			bapp_doc = frappe.get_doc("BAPP", self.document_no)
 			bapp_doc.db_set("per_billed", 100 if self.docstatus == 1 else 0)
 

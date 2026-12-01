@@ -9,6 +9,7 @@ ditarik ke invoice draft masih bisa ditarik lagi. Di sini invoice draft ikut dih
 
 import frappe
 from frappe import _
+from frappe.model.document import Document
 from frappe.utils import flt
 
 # source doctype -> child doctype, doctype invoice, field detail & parent di item invoice,
@@ -84,13 +85,17 @@ def get_amount_tertagih_map(detail_field, details, exclude_invoice=None, invoice
 
 def _tertagih(item_doctype, invoice_doctype, detail_field, kolom, details, exclude_invoice):
 	# Retur (credit/debit note) submit ikut dihitung dengan qty negatif, sama seperti ERPNext.
+	if frappe.db.has_column(invoice_doctype, "is_return"):
+		status = "(inv.docstatus = 1 OR (inv.docstatus = 0 AND inv.is_return = 0))"
+	else:
+		status = "inv.docstatus < 2"
 	return frappe.db.sql(
 		f"""
 		SELECT ii.`{detail_field}` AS detail, {kolom}
 		FROM `tab{item_doctype}` ii
 		INNER JOIN `tab{invoice_doctype}` inv ON inv.name = ii.parent
 		WHERE ii.`{detail_field}` IN %(details)s
-			AND (inv.docstatus = 1 OR (inv.docstatus = 0 AND inv.is_return = 0))
+			AND {status}
 			AND inv.name != %(exclude)s
 		GROUP BY ii.`{detail_field}`
 		""",
@@ -241,3 +246,194 @@ def validate_qty_against_bapp(doc, method=None):
 
 	if errors:
 		frappe.throw("<br><br>".join(errors), title=_("Qty Melebihi Sisa BAPP"))
+
+
+# ---------------------------------------------------------------------------
+# Generik: semua dokumen jual/beli yang menarik baris dari dokumen lain.
+#
+# dokumen tujuan -> baris referensi di item-nya. Setelah mapper apa pun (Get Items
+# From lewat map_docs, atau tombol Create lewat make_mapped_doc) qty tiap baris
+# dibatasi ke sisa: qty sumber - yang sudah ditarik ke dokumen tujuan yang sama
+# (draft + submit, kecuali dokumen ini sendiri).
+#
+# Tidak dipasang untuk Supplier Quotation / RFQ / Quotation dari Opportunity:
+# satu permintaan memang boleh dimintakan ke banyak supplier/penawaran.
+# Sales Order -> Sales Invoice berbasis nilai dan sudah diatur di mapper-nya.
+# ---------------------------------------------------------------------------
+REFERENSI = {
+	"Purchase Order": [
+		frappe._dict(field="material_request_item", source="Material Request", basis="stock_qty"),
+		frappe._dict(field="supplier_quotation_item", source="Supplier Quotation", basis="qty"),
+	],
+	"Purchase Receipt": [
+		frappe._dict(field="purchase_order_item", source="Purchase Order", basis="qty"),
+	],
+	"Purchase Invoice": [
+		frappe._dict(field="pr_detail", source="Purchase Receipt", basis="qty"),
+		frappe._dict(field="bapp_detail", source="BAPP", basis="qty"),
+		frappe._dict(field="po_detail", source="Purchase Order", basis="qty", skip_if=("pr_detail",)),
+	],
+	"Sales Order": [
+		frappe._dict(field="quotation_item", source="Quotation", basis="qty"),
+	],
+	"Delivery Note": [
+		frappe._dict(field="so_detail", source="Sales Order", basis="qty"),
+	],
+	"Delivery Order": [
+		frappe._dict(field="so_detail", source="Sales Order", basis="qty"),
+	],
+	"Sales Invoice": [
+		frappe._dict(field="dn_detail", source="Delivery Note", basis="qty"),
+	],
+	# qty Surat Jalan ada di kolom "jumlah"
+	"Surat Jalan": [
+		frappe._dict(field="po_detail", source="Purchase Order", basis="qty", qty="jumlah"),
+		frappe._dict(
+			field="ppb_detail", source="Permintaan Pengeluaran Barang", basis="qty", qty="jumlah",
+			source_qty="jumlah", company_field="pt_pemilik_barang",
+		),
+	],
+}
+
+
+def _kolom_qty(e):
+	"""(kolom qty di item tujuan, kolom qty di item sumber) untuk entri e."""
+	if e.basis == "stock_qty":
+		return "stock_qty", "stock_qty"
+	return e.get("qty") or "qty", e.get("source_qty") or "qty"
+
+
+def _baris_sumber(e, filters):
+	"""Baris item sumber dengan kolom qty (dan rate kalau ada) sesuai entri e."""
+	source_child = f"{e.source} Item"
+	_qty, source_qty = _kolom_qty(e)
+	fields = ["name", "parent", source_qty]
+	if frappe.db.has_column(source_child, "rate"):
+		fields.append("rate")
+	return {d.name: d for d in frappe.get_all(source_child, filters=filters, fields=fields)}
+
+
+def _referensi(target_doctype):
+	"""Entri REFERENSI yang kolomnya benar-benar ada di site ini."""
+	item_doctype = f"{target_doctype} Item"
+	return [e for e in REFERENSI.get(target_doctype, []) if frappe.db.has_column(item_doctype, e.field)]
+
+
+def _qty_tertagih(target_doctype, e, source_rows, exclude):
+	"""{detail sumber: qty yang sudah ditarik ke target_doctype} dalam satuan e.basis."""
+	qty, _source_qty = _kolom_qty(e)
+	if qty != "qty":
+		rows = _tertagih(
+			f"{target_doctype} Item", target_doctype, e.field, f"SUM(ii.`{qty}`) AS qty",
+			list(source_rows), exclude,
+		)
+		return {r.detail: flt(r.qty) for r in rows}
+	return get_qty_tertagih_map(e.field, {k: v.get("rate") for k, v in source_rows.items()}, exclude, target_doctype)
+
+
+def batasi_ke_sisa(doc, exclude=None):
+	"""Potong qty baris hasil tarikan ke sisanya; buang baris yang sisanya habis."""
+	if not isinstance(doc, Document):
+		return doc
+	entries = _referensi(doc.doctype)
+	rows = doc.get("items") or []
+	if not entries or not rows:
+		return doc
+
+	dibuang, berubah, sumber_habis = [], False, set()
+	for e in entries:
+		baris = [
+			r for r in rows
+			if r.get(e.field) and not r.get("pecah_amount") and not any(r.get(f) for f in e.get("skip_if", ()))
+		]
+		if not baris:
+			continue
+
+		qty_field, source_qty = _kolom_qty(e)
+		qty_field = e.get("qty") or "qty"  # yang diubah di baris tujuan selalu qty-nya sendiri
+		source_rows = _baris_sumber(e, {"name": ["in", list({r.get(e.field) for r in baris})]})
+		tertagih = _qty_tertagih(doc.doctype, e, source_rows, exclude)
+		sisa = {k: flt(v.get(source_qty)) - tertagih.get(k, 0) for k, v in source_rows.items()}
+
+		for r in baris:
+			detail = r.get(e.field)
+			if detail not in sisa:
+				continue
+			faktor = (flt(r.get("conversion_factor")) or 1) if e.basis == "stock_qty" else 1
+			qty_baris = flt(r.get(qty_field)) * faktor
+			boleh = max(flt(sisa[detail], 9), 0)
+			if qty_baris > 0 and qty_baris > boleh:
+				berubah = True
+				_set_qty(r, boleh / faktor, qty_field)
+				if boleh <= 0:
+					dibuang.append(r)
+					sumber_habis.add(source_rows[detail].parent)
+			# Sengaja tidak dikurangi baris lain di form ini: menarik ulang sumber yang
+			# sama mengganti baris lamanya di client (override/utils.js), jadi baris
+			# baru harus tetap dapat sisa penuh.
+
+	if not berubah:
+		return doc
+
+	if dibuang:
+		sisa_baris = [r for r in rows if r not in dibuang]
+		if not sisa_baris:
+			frappe.throw(
+				_("Semua item dari {0} sudah ditarik ke {1} lain (draft atau submit). Tidak ada sisa untuk ditarik.").format(
+					", ".join(sorted(sumber_habis)), _(doc.doctype)
+				),
+				title=_("Tidak Ada Sisa"),
+			)
+		doc.set("items", sisa_baris)
+		for i, r in enumerate(sisa_baris, 1):
+			r.idx = i
+
+	for method in ("calculate_taxes_and_totals",):
+		if hasattr(doc, method):
+			try:
+				doc.run_method(method)
+			except Exception:
+				frappe.log_error(title=f"batasi_ke_sisa: {method} {doc.doctype}")
+	return doc
+
+
+def _set_qty(row, qty, qty_field="qty"):
+	row.set(qty_field, flt(qty, row.precision(qty_field) or 9))
+	if qty_field != "qty":
+		return
+	if row.meta.has_field("stock_qty"):
+		row.stock_qty = flt(row.qty) * (flt(row.get("conversion_factor")) or 1)
+	if row.meta.has_field("received_qty"):
+		row.received_qty = flt(row.qty) + flt(row.get("rejected_qty"))
+	if row.meta.has_field("amount") and row.get("rate") is not None:
+		row.amount = flt(row.qty) * flt(row.rate)
+
+
+@frappe.whitelist()
+def get_sumber_tanpa_sisa(source_doctype, target_doctype, company=None, exclude=None):
+	"""Untuk dialog Get Items From: dokumen sumber terbuka yang seluruh barisnya sudah
+	ditarik ke target_doctype (draft atau submit)."""
+	entri = [e for e in _referensi(target_doctype) if e.source == source_doctype]
+	if not entri:
+		return []
+	e = entri[0]
+
+	filters = {"docstatus": 1}
+	if frappe.db.has_column(source_doctype, "status"):
+		filters["status"] = ["not in", ["Closed", "Completed", "Stopped", "Cancelled"]]
+	company_field = e.get("company_field") or "company"
+	if company and frappe.db.has_column(source_doctype, company_field):
+		filters[company_field] = company
+	if frappe.db.has_column(source_doctype, "is_return"):
+		filters["is_return"] = 0
+
+	names = frappe.get_list(source_doctype, filters=filters, pluck="name", limit_page_length=0)
+	if not names:
+		return []
+
+	_qty, source_qty = _kolom_qty(e)
+	items = _baris_sumber(e, {"parent": ["in", names]})
+	tertagih = _qty_tertagih(target_doctype, e, items, exclude)
+
+	ada_sisa = {d.parent for k, d in items.items() if flt(flt(d.get(source_qty)) - tertagih.get(k, 0), 9) > 0}
+	return [n for n in names if n not in ada_sisa]

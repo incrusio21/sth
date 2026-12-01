@@ -164,6 +164,35 @@ def get_taxes_template(company):
     data = frappe.db.get_all("Procurement Settings Account",{"company": company},["company","account","type"])
     return data
 
+
+def samakan_akun_taxes_company(doc, method=None):
+    """before_validate Supplier Quotation / Purchase Order: baris taxes yang akunnya
+    milik company lain dipindah ke akun bertipe sama (Procurement Settings Account)
+    milik company dokumen.
+
+    Akun itu dipasang dari cache browser yang dulu tidak dibedakan per company,
+    sehingga dokumen company B bisa membawa akun company A dan gagal disimpan."""
+    if not doc.company:
+        return
+
+    for row in doc.get("taxes") or []:
+        if not row.account_head:
+            continue
+        company_akun = frappe.get_cached_value("Account", row.account_head, "company")
+        if not company_akun or company_akun == doc.company:
+            continue
+
+        tipe = frappe.db.get_value(
+            "Procurement Settings Account", {"account": row.account_head, "company": company_akun}, "type"
+        )
+        if not tipe:
+            continue
+        akun_baru = frappe.db.get_value(
+            "Procurement Settings Account", {"company": doc.company, "type": tipe}, "account"
+        )
+        if akun_baru:
+            row.account_head = akun_baru
+
 @frappe.whitelist()
 def get_account_tax_rate(name,company,tipe="Masukan"):
     return frappe.db.get_value("Tax Rate Account",{"parent":name,"company": company,"tipe":tipe},["account"])
