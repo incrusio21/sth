@@ -141,6 +141,41 @@ def set_training_event_purchase_invoice(self, method):
 		training_event.db_set("custom_purchase_invoice", self.name)
 
 
+def validate_nomor_invoice_unik(doc, method=None):
+	"""Nomor Supplier Invoice (bill_no) dan No Faktur Pajak (no_fp) tidak boleh sama
+	dengan Purchase Invoice lain yang belum dibatalkan. Debit Note (retur) dikecualikan
+	karena memang merujuk nomor invoice aslinya."""
+	if doc.get("is_return"):
+		return
+
+	for fieldname in ("bill_no", "no_fp"):
+		value = (doc.get(fieldname) or "").strip()
+		if not value:
+			continue
+		if value != doc.get(fieldname):
+			doc.set(fieldname, value)
+
+		pinv_lain = frappe.db.get_value(
+			"Purchase Invoice",
+			{
+				fieldname: value,
+				"docstatus": ["<", 2],
+				"is_return": 0,
+				"name": ["!=", doc.name],
+			},
+			"name",
+		)
+		if pinv_lain:
+			frappe.throw(
+				_("{0} {1} sudah dipakai di Purchase Invoice {2}.").format(
+					_(doc.meta.get_label(fieldname)),
+					frappe.bold(value),
+					frappe.utils.get_link_to_form("Purchase Invoice", pinv_lain),
+				),
+				title=_("Nomor Sudah Dipakai"),
+			)
+
+
 def validate_pengakuan_tbs_belum_ditarik(doc, method=None):
 	"""Satu Pengakuan Pembelian TBS hanya boleh ditarik ke satu Purchase Invoice aktif."""
 	if doc.invoice_type != "Pengakuan Pembelian TBS" or not doc.document_no:
