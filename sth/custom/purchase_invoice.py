@@ -141,6 +141,29 @@ def set_training_event_purchase_invoice(self, method):
 		training_event.db_set("custom_purchase_invoice", self.name)
 
 
+def validate_pengakuan_tbs_belum_ditarik(doc, method=None):
+	"""Satu Pengakuan Pembelian TBS hanya boleh ditarik ke satu Purchase Invoice aktif."""
+	if doc.invoice_type != "Pengakuan Pembelian TBS" or not doc.document_no:
+		return
+
+	pinv_lain = frappe.db.get_value(
+		"Purchase Invoice",
+		{
+			"invoice_type": "Pengakuan Pembelian TBS",
+			"document_no": doc.document_no,
+			"docstatus": ["<", 2],
+			"name": ["!=", doc.name],
+		},
+		"name",
+	)
+	if pinv_lain:
+		frappe.throw(
+			_("Pengakuan Pembelian TBS {0} sudah ditarik ke Purchase Invoice {1}.").format(
+				frappe.bold(doc.document_no), frappe.utils.get_link_to_form("Purchase Invoice", pinv_lain)
+			)
+		)
+
+
 @frappe.whitelist()
 def get_default_coa(type,company):
 	return frappe.get_value("Procurement Settings Account",{"company":company,"type":type},["account"])
