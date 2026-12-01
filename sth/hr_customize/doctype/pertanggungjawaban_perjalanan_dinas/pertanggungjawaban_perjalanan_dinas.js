@@ -183,6 +183,8 @@ async function fetchAccount(frm) {
   if (company) {
     frm.set_value("salary_account", company.default_ppd_salary_account);
     frm.set_value("credit_to", company.default_ppd_credit_account);
+    // akun selisih Lebih Bayar (piutang karyawan)
+    frm.set_value("debit_to", company.default_ppd_debit_account);
   }
 }
 

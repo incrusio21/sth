@@ -248,28 +248,11 @@ frappe.ui.form.on("Payment Entry", {
 			let row = locals[cdt][cdn];
 
 			if (row.reference_doctype) {
-				let filters = {
-					docstatus: 1,
-					company: doc.company
-				};
-
-				if (row.reference_doctype === "Purchase Invoice" || row.reference_doctype === "Purchase Order") {
-					if (doc.party_type === "Supplier" && doc.party) {
-						filters.supplier = doc.party;
-					}
-				} else if (row.reference_doctype === "Sales Invoice" || row.reference_doctype === "Sales Order") {
-					if (doc.party_type === "Customer" && doc.party) {
-						filters.customer = doc.party;
-					}
-				} else if (row.reference_doctype === "Journal Entry") {
-					if (doc.party_type && doc.party) {
-						filters.pay_to_recd_from = doc.party;
-					}
-				}
-
-				return { filters: filters };
+				return { filters: filter_reference_name(doc, row.reference_doctype) };
 			}
 		});
+
+		muat_meta_reference(frm);
 
 		frm.ignore_doctypes_on_cancel_all = ["Deposito Interest", "Deposito", "Disbursement Loan", "Installment Loan", "Payment Voucher Kas"];
 
@@ -281,6 +264,12 @@ frappe.ui.form.on("Payment Entry", {
 
 		check_mandiri_kcm(frm);
 		toggle_paid_from_readonly(frm);
+
+		// Lihat pertahankan_unit_mode_of_payment.
+		if (frm.doc.__pasang_akun_unit_mop) {
+			delete frm.doc.__pasang_akun_unit_mop;
+			filter_bank_accounts(frm);
+		}
 		// make_pdo_preview(frm)
 	},
 
@@ -700,7 +689,64 @@ frappe.ui.form.on("Payment Entry Payroll", {
 	},
 });
 
+// Filter No Dokumen reference sesuai party, untuk semua reference doctype dan party
+// type. Disamakan dengan validate_reference_documents di server: dokumen reference
+// harus punya field bernama party type (supplier, customer, employee, ...) yang
+// isinya party itu. Pengecualian:
+// - Journal Entry: party ada di baris akun (validate_journal_entry).
+// - Ganti Rugi Lahan untuk Daftar Masyarakat: pemilik lahan ada di items
+//   (pemilik_lahan_grl); baris perangkat desa tidak dihitung, karena pemilik_lahan
+//   di sana orang perangkat desanya.
+// - Doctype tanpa field party (Dividen, Deposito Interest) memakai party bawaan
+//   Payment Settings, jadi tidak difilter party.
+// Field party dibaca dari meta doctype reference; meta dimuat lewat
+// muat_meta_reference saat reference_doctype dipilih dan saat form dibuka.
+function filter_reference_name(doc, reference_doctype) {
+	const filters = [[reference_doctype, "docstatus", "=", 1]];
+
+	// Dividen tidak punya field company. Selama meta belum termuat, company tetap difilter.
+	if (!locals.DocType[reference_doctype] || frappe.meta.has_field(reference_doctype, "company")) {
+		filters.push([reference_doctype, "company", "=", doc.company]);
+	}
+
+	if (!doc.party_type || !doc.party) {
+		return filters;
+	}
+
+	if (reference_doctype === "Journal Entry") {
+		filters.push(
+			["Journal Entry Account", "party_type", "=", doc.party_type],
+			["Journal Entry Account", "party", "=", doc.party]
+		);
+	} else if (reference_doctype === "Ganti Rugi Lahan" && doc.party_type === "Daftar Masyarakat") {
+		filters.push(
+			["Ganti Rugi Lahan Item", "pemilik_lahan", "=", doc.party],
+			["Ganti Rugi Lahan Item", "perangkat_desa", "!=", "Ya"]
+		);
+	} else {
+		const party_field = frappe.scrub(doc.party_type);
+		if (frappe.meta.has_field(reference_doctype, party_field)) {
+			filters.push([reference_doctype, party_field, "=", doc.party]);
+		}
+	}
+
+	return filters;
+}
+
+function muat_meta_reference(frm) {
+	const doctypes = [...new Set((frm.doc.references || []).map((d) => d.reference_doctype).filter(Boolean))];
+	doctypes.forEach((dt) => {
+		if (!locals.DocType[dt]) {
+			frappe.model.with_doctype(dt);
+		}
+	});
+}
+
 frappe.ui.form.on("Payment Entry Reference", {
+	reference_doctype(frm) {
+		muat_meta_reference(frm);
+	},
+
 	payment_term(frm, cdt, cdn) {
 		let row = locals[cdt][cdn];
 
@@ -756,7 +802,12 @@ frappe.ui.form.on("Payment Entry Reference", {
 			return;
 		}
 
-		if (row.reference_doctype !== "Ganti Rugi Lahan" || !row.reference_name) return;
+		if (!row.reference_name) return;
+
+		if (row.reference_doctype !== "Ganti Rugi Lahan") {
+			alokasikan_baris_reference(frm, cdn);
+			return;
+		}
 
 		frappe.call({
 			method: "sth.legal.doctype.ganti_rugi_lahan.ganti_rugi_lahan.get_next_payment_schedule",
@@ -767,15 +818,17 @@ frappe.ui.form.on("Payment Entry Reference", {
 			callback: function (r) {
 				if (!r.message) return;
 
-				frappe.model.set_value(cdt, cdn, "payment_term", r.message.payment_term);
-				frappe.model.set_value(cdt, cdn, "allocated_amount", r.message.allocated_amount);
-				frappe.model.set_value(cdt, cdn, "payment_term_outstanding", r.message.payment_term_outstanding);
+				// sesudah handler reference_name bawaan ERPNext, yang mengisi allocated_amount 0
+				// selama akun bank belum dipilih (lihat tulis_alokasi_baris)
+				frappe.after_ajax(() => {
+					row.payment_term = r.message.payment_term;
+					row.payment_term_outstanding = r.message.payment_term_outstanding;
+					tulis_alokasi_baris(frm, row, r.message.allocated_amount);
 
-				if (r.message.no_rekening) {
-					frm.set_value("no_rekening_tujuan", r.message.no_rekening);
-				}
-
-				sync_paid_amount_from_references(frm);
+					if (r.message.no_rekening) {
+						frm.set_value("no_rekening_tujuan", r.message.no_rekening);
+					}
+				});
 			},
 		});
 	},
@@ -815,7 +868,8 @@ function fetch_payment_term_outstanding(frm, cdt, cdn) {
 // Purchase Invoice / Purchase Order yang dipilih manual di references langsung dialokasi
 // penuh sebesar outstanding-nya, lalu paid_amount mengikuti total alokasi. outstanding PO
 // adalah grand total dikurangi uang muka yang sudah dibayar. kalau mau bayar sebagian,
-// allocated_amount tinggal diubah manual.
+// allocated_amount tinggal diubah manual. Kalau paid_amount sudah diisi lebih dulu,
+// alokasinya diambil dari sisa paid_amount (lihat alokasi_dari_paid_amount).
 function allocate_outstanding_amount(frm, cdt, cdn) {
 	let row = locals[cdt][cdn];
 
@@ -837,9 +891,7 @@ function allocate_outstanding_amount(frm, cdt, cdn) {
 		callback: function (r) {
 			if (!r.message) return;
 
-			frappe.model.set_value(cdt, cdn, "allocated_amount", flt(r.message.outstanding_amount));
-
-			sync_paid_amount_from_references(frm);
+			frappe.after_ajax(() => tulis_alokasi_baris(frm, row, r.message.outstanding_amount));
 		},
 	});
 }
@@ -1004,6 +1056,89 @@ function alokasikan_sesuai_outstanding(frm) {
 		frm.refresh_field("references");
 		frm.events.set_total_allocated_amount(frm);
 	});
+}
+
+// Reference selain Sales Invoice / Purchase Invoice / Purchase Order / Ganti Rugi Lahan
+// yang dipilih manual: baris itu dialokasi sebesar outstanding-nya, lalu paid_amount
+// mengikuti total alokasi. outstanding diisi ERPNext lewat panggilan server di handler
+// reference_name bawaan (jalurnya berbeda per doctype: ERPNext, hrms, atau Payment
+// Settings), jadi alokasinya ditulis sesudah panggilan itu selesai, memakai angka yang
+// sama dengan yang tampil di baris.
+//
+// paid_amount diisi langsung, bukan lewat set_value, seperti apply_nota_piutang: set_value
+// memicu ERPNext membagi ulang alokasi dari baris teratas (alokasi parsial baris lama
+// tertukar), dan kalau akun bank belum dipilih kursnya 0 sehingga muncul baris Laba/Rugi
+// Selisih Kurs di deductions.
+function alokasikan_baris_reference(frm, cdn) {
+	frappe.after_ajax(() => {
+		const doc = frm.doc;
+		const row = (doc.references || []).find((d) => d.name === cdn);
+		if (!row || !row.reference_name) return;
+
+		tulis_alokasi_baris(frm, row, row.outstanding_amount);
+	});
+}
+
+// Mengisi allocated_amount satu baris reference. Kalau paid_amount sudah diisi dan masih
+// bersisa, alokasinya dari sisa itu dan paid_amount dibiarkan; kalau tidak, sebesar
+// `penuh` (outstanding / sisa termin) lalu paid_amount mengikuti total alokasi.
+//
+// Semua nilai ditulis langsung ke dokumen, bukan lewat set_value: set_value paid_amount
+// memicu ERPNext (allocate_party_amount_against_ref_docs) membagi ulang alokasi, yang
+// saat akun bank belum dipilih menimpa allocated_amount jadi 0, dan kalau kurs bank 0
+// memunculkan baris Laba/Rugi Selisih Kurs di deductions. Pemanggil harus memanggilnya
+// sesudah handler reference_name bawaan ERPNext selesai (frappe.after_ajax), karena
+// handler itu juga mengisi allocated_amount.
+function tulis_alokasi_baris(frm, row, penuh) {
+	const doc = frm.doc;
+	const dari_paid = alokasi_dari_paid_amount(frm, row, penuh);
+
+	if (dari_paid !== null) {
+		row.allocated_amount = dari_paid;
+	} else {
+		row.allocated_amount = flt(penuh);
+		const total = flt(
+			doc.references.reduce((sum, d) => sum + flt(d.allocated_amount), 0),
+			precision("paid_amount")
+		);
+
+		doc.paid_amount = doc.received_amount = total;
+		doc.base_paid_amount = flt(total * flt(doc.source_exchange_rate || 1), precision("base_paid_amount"));
+		doc.base_received_amount = flt(total * flt(doc.target_exchange_rate || 1), precision("base_received_amount"));
+	}
+
+	frm.refresh_fields(["references", "paid_amount", "received_amount", "base_paid_amount", "base_received_amount"]);
+	frm.events.set_total_allocated_amount(frm);
+	frm.dirty();
+}
+
+// Kalau paid_amount sudah diisi lebih dulu dan masih ada sisa yang belum dialokasi ke
+// baris reference lain, baris reference yang baru dipilih dialokasi dari sisa itu
+// (maksimal sebesar outstanding-nya) dan paid_amount dibiarkan. Mengembalikan null kalau
+// tidak ada sisa (paid_amount kosong, atau sudah habis oleh baris lain, termasuk paid_amount
+// hasil alokasi otomatis sebelumnya): pemanggil lalu memakai alur lama, yaitu alokasi
+// sebesar outstanding dan paid_amount mengikuti total alokasi.
+//
+// Nilai yang dialokasi ke references adalah sisi party: paid_amount untuk Receive,
+// received_amount untuk Pay, sama seperti ERPNext.
+function alokasi_dari_paid_amount(frm, row, outstanding) {
+	const doc = frm.doc;
+	outstanding = flt(outstanding);
+	if (outstanding <= 0) return null;
+
+	// received_amount baru disalin dari paid_amount oleh ERPNext setelah akun bank dipilih
+	// (mata uang kedua sisi harus diketahui), jadi kalau sisi party masih 0 pakai sisi lain
+	const dibayar =
+		doc.payment_type == "Receive"
+			? flt(doc.paid_amount) || flt(doc.received_amount)
+			: flt(doc.received_amount) || flt(doc.paid_amount);
+	const teralokasi_lain = (doc.references || [])
+		.filter((d) => d.name !== row.name)
+		.reduce((sum, d) => sum + flt(d.allocated_amount), 0);
+	const sisa = flt(dibayar - teralokasi_lain, precision("allocated_amount", row));
+	if (sisa <= 0) return null;
+
+	return Math.min(sisa, outstanding);
 }
 
 function sync_paid_amount_from_references(frm) {
@@ -1762,6 +1897,7 @@ function show_pdo_selector(frm) {
 					callback: function (r) {
 						if (r.message) {
 							var doc = r.message;
+							pertahankan_unit_mode_of_payment(frm, doc);
 							frappe.model.sync(doc);
 							frappe.set_route('Form', 'Payment Entry', doc.name);
 						}
@@ -1870,6 +2006,7 @@ function show_penerimaan_pdo_selector(frm) {
 					callback: function (r) {
 						if (r.message) {
 							var doc = r.message;
+							pertahankan_unit_mode_of_payment(frm, doc);
 							frappe.model.sync(doc);
 							frappe.set_route('Form', 'Payment Entry', doc.name);
 						}
@@ -2298,6 +2435,7 @@ function show_tipe_dialog(frm, selected_name, tipe_options, kas_pdo_type, bahan_
 				callback: function (r) {
 					if (r.message) {
 						var doc = r.message;
+						pertahankan_unit_mode_of_payment(frm, doc);
 						frappe.model.sync(doc);
 						frappe.set_route('Form', 'Payment Entry', doc.name);
 					}
@@ -2391,7 +2529,8 @@ function isi_baris_realisasi(frm, selected_name, args) {
 			// Realisasi PDO selalu dibayar tunai. Mode of Payment-nya ditentukan di
 			// server dari type Cash, sama seperti PE yang dibuat dari tombol Realisasi
 			// di PDO (create_payment_voucher_alokasi), jadi namanya tidak dipatok "Kas".
-			if (r.message.mode_of_payment) {
+			// Mode of Payment yang sudah diisi tidak diganti saat PDO dipilih.
+			if (r.message.mode_of_payment && !frm.doc.mode_of_payment) {
 				frm.set_value('mode_of_payment', r.message.mode_of_payment);
 			}
 
@@ -2406,6 +2545,27 @@ function isi_baris_realisasi(frm, selected_name, args) {
 			muat_total_sudah_realisasi(frm);
 		}
 	});
+}
+
+// Unit dan Mode of Payment yang sudah diisi di form tidak berubah saat PDO dipilih.
+// PE dari PDO dibuat ulang di server (create_payment_voucher, _kebun, _alokasi)
+// dengan unit dan Mode of Payment bawaannya, jadi isian form ditulis kembali ke
+// dokumen baru sebelum dibuka. Kalau server tidak memasang Paid From (PV PDO unit
+// non-HO), akunnya dipasang dari unit + Mode of Payment ini begitu form terbuka,
+// sama seperti waktu keduanya diisi tangan.
+function pertahankan_unit_mode_of_payment(frm, doc) {
+	let diganti = false;
+
+	['unit', 'mode_of_payment'].forEach((field) => {
+		if (frm.doc[field] && doc[field] !== frm.doc[field]) {
+			doc[field] = frm.doc[field];
+			diganti = true;
+		}
+	});
+
+	if (diganti && !doc.paid_from) {
+		doc.__pasang_akun_unit_mop = 1;
+	}
 }
 
 function sum_payment_voucher_kas_pdo(frm) {

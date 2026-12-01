@@ -825,6 +825,7 @@ class SalarySlip(SalarySlip):
 			apakah_karyawan_tetap = 1
 
 		self.total_attendance_present = self._get_present_attendance_days()
+		self.total_calendar_days = frappe.utils.date_diff(self.end_date, self.start_date) + 1
 		self.total_attendance_7th_day_off = (
 			self._get_7th_day_off_attendance_days() if emp_doc.designation == "NS30" else 0
 		)

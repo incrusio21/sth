@@ -28,7 +28,7 @@ def get_latest_kmhm(kendaraan, exclude=None):
 
 			UNION ALL
 
-			SELECT kmhm_akhir, CONCAT(posting_date, ' 23:59:59') AS sort_dt, creation
+			SELECT kmhm_akhir, CONCAT(posting_date, ' 00:00:00') AS sort_dt, creation
 			FROM `tabBuku Kerja Mandor Bengkel`
 			WHERE {conditions_bengkel}
 		) t
@@ -52,6 +52,9 @@ def sync_kmhm_akhir(kendaraan, candidate_kmhm_akhir=None, candidate_sort_dt=None
 	best_sort = latest.sort_dt if latest else None
 
 	if candidate_kmhm_akhir is not None and candidate_sort_dt:
+		if best_value and candidate_kmhm_akhir > best_value and get_datetime(candidate_sort_dt) < get_datetime(best_sort):
+			frappe.throw(f"Please set Datetime after {latest.sort_dt}")
+
 		if not best_sort or get_datetime(candidate_sort_dt) >= get_datetime(best_sort):
 			best_value = candidate_kmhm_akhir
 			best_sort = candidate_sort_dt

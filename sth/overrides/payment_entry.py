@@ -123,6 +123,8 @@ class PaymentEntry(EmployeePaymentEntry):
 		self._payment_settings = get_payment_settings()
 
 	def validate(self):
+		self.tolak_reference_pdo()
+
 		for row in self.references:
 			if row.reference_doctype == "Pengajuan Panen Kontanan":
 				single_doc = frappe.get_single("Plantation Settings")
@@ -150,6 +152,24 @@ class PaymentEntry(EmployeePaymentEntry):
 		self.validate_pengembalian_uang_muka_po()
 		validate_pembayaran_payroll(self)
 		self.hitung_ulang_taxes()
+
+	def tolak_reference_pdo(self):
+		"""PDO tidak boleh dibayar lewat baris references.
+
+		PDO tidak membuat Payment Ledger Entry sendiri, jadi update_voucher_outstanding
+		menghitung outstanding-nya 0 saat submit maupun cancel, dan outstanding per
+		jenis (bahan bakar, kas, dst.) tidak terpotong. Pembayaran PDO lewat
+		tipe_transfer PDO / Realisasi PDO dan tabel payment_voucher_kas_pdo.
+		"""
+		baris = [str(d.idx) for d in self.get("references") if d.reference_doctype == "Permintaan Dana Operasional"]
+		if baris:
+			frappe.throw(
+				_(
+					"Baris reference {0}: Permintaan Dana Operasional tidak bisa dibayar lewat tabel references. "
+					"Buat Payment Entry dari PDO-nya."
+				).format(", ".join(baris)),
+				title=_("Reference PDO Ditolak"),
+			)
 
 	def hitung_ulang_taxes(self):
 		"""Baris taxes dihitung ulang di server sebelum disimpan.
@@ -1318,9 +1338,15 @@ def get_reference_details_by_payment_settings(reference_doctype, reference_name,
 	ref_doc = frappe.get_doc(reference_doctype, reference_name)
 	# company_currency = ref_doc.get("company_currency") or erpnext.get_company_currency(ref_doc.company)
 
-	total_amount, exchange_rate = ref_doc.grand_total, 1
-
 	outstanding_amount = ref_doc.get("outstanding_amount")
+
+	# tidak semua doctype di Payment Settings punya grand_total; PDO menyimpannya di grand_total_pdo
+	total_amount = ref_doc.get("grand_total")
+	if total_amount is None:
+		total_amount = ref_doc.get("grand_total_pdo")
+	if total_amount is None:
+		total_amount = outstanding_amount
+	exchange_rate = 1
 
 	return frappe._dict(
 		{

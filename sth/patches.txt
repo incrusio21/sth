@@ -40,6 +40,7 @@ sth.patches.isi_total_plafon_pdo_payment_entry
 sth.patches.centang_tanpa_allocation_sakit
 sth.patches.perbaiki_status_attendance_leave_type
 sth.patches.cabut_gaji_pokok_dua_lapis_pkwt
+sth.patches.repost_jurnal_ppd
 # bersihkan_coa_stasiun_grup belum didaftarkan: akun penggantinya masih dipastikan
 # user, karena fallback COA Stasiun jatuh ke 7211001 GAJI (STAF) sedangkan yang
 # dipakai selama ini 7211002 UPAH (NON-STAF).
