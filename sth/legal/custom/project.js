@@ -32,6 +32,8 @@ frappe.ui.form.on("Project", {
             return {
                 filters: {
                     need_project: ["=", 1],
+                    company: ["=", doc.company],
+
                     // docstatus: 1,
                 }
             }
