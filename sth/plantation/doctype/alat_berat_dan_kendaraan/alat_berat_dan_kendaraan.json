@@ -257,7 +257,7 @@
  "grid_page_length": 50,
  "index_web_pages_for_search": 1,
  "links": [],
- "modified": "2026-09-17 11:56:32.193602",
+ "modified": "2026-12-01 11:27:30.366245",
  "modified_by": "Administrator",
  "module": "Plantation",
  "name": "Alat Berat Dan Kendaraan",
@@ -282,5 +282,6 @@
  "sort_field": "modified",
  "sort_order": "DESC",
  "states": [],
- "title_field": "no_pol"
+ "title_field": "no_pol",
+ "track_changes": 1
 }

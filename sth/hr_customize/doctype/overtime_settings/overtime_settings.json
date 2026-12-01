@@ -5,10 +5,12 @@
  "doctype": "DocType",
  "engine": "InnoDB",
  "field_order": [
+  "header_section",
   "overtime_max",
   "overtime_for_selected_staff",
   "column_break_yzlq",
   "default_salary_component",
+  "component_settings_section",
   "component_details",
   "section_break_izvq",
   "roundings",
@@ -24,7 +26,8 @@
   },
   {
    "fieldname": "section_break_izvq",
-   "fieldtype": "Section Break"
+   "fieldtype": "Section Break",
+   "label": "Other Settings"
   },
   {
    "fieldname": "roundings",
@@ -39,7 +42,7 @@
   {
    "fieldname": "default_salary_component",
    "fieldtype": "Link",
-   "label": "Default Salary Component",
+   "label": "Default Global Salary Component",
    "options": "Salary Component"
   },
   {
@@ -59,17 +62,28 @@
    "options": "Overtime Natura Setting"
   },
   {
+   "allow_bulk_edit": 1,
    "fieldname": "component_details",
    "fieldtype": "Table",
    "label": "Component Details",
    "options": "Overtime Component"
+  },
+  {
+   "fieldname": "component_settings_section",
+   "fieldtype": "Section Break",
+   "label": "Component Settings"
+  },
+  {
+   "fieldname": "header_section",
+   "fieldtype": "Section Break",
+   "label": "Header"
   }
  ],
  "grid_page_length": 50,
  "index_web_pages_for_search": 1,
  "issingle": 1,
  "links": [],
- "modified": "2026-12-01 10:30:16.399519",
+ "modified": "2026-12-01 11:12:12.950304",
  "modified_by": "Administrator",
  "module": "HR Customize",
  "name": "Overtime Settings",
