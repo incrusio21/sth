@@ -22,6 +22,9 @@ from sth.custom import method_ambil_account
 from sth.legal import get_legal_settings
 
 RETENSI_MARKER = "__from_retensi__"
+# sama dengan sync_to_taxes di public/js/purchase_invoice.js
+PPN_MARKER = "__from_ppn__"
+PPH_LAINNYA_MARKER = "__from_pph_lainnya__"
 
 
 def get_retensi_belum_dibayar(proposal, kecuali=None):
@@ -154,12 +157,15 @@ def validate_pembayaran_retensi(doc):
 	if len(doc.items) != 1:
 		frappe.throw(_("PI pembayaran retensi hanya berisi satu item."))
 
-	# Tanpa pajak: PPN/PPh sudah dihitung penuh di PI termin.
+	# PPN/PPh PI termin dihitung dari sub total dikurangi retensi (purchase_invoice.js,
+	# base_vat), jadi porsi retensi belum dipajaki dan pajaknya dikenakan di sini.
+	# Tabel PPN/PPh Lainnya dan baris taxes bertanda miliknya dipertahankan; baris
+	# taxes lain yang bernilai (mis. retensi) dibuang.
 	doc.retensi = 0
-	doc.pakai_ppn = 0
-	doc.set("ppn", [])
-	doc.set("pph_lainnya", [])
-	doc.set("taxes", [t for t in doc.get("taxes") if not flt(t.tax_amount)])
+	doc.set("taxes", [
+		t for t in doc.get("taxes")
+		if not flt(t.tax_amount) or PPN_MARKER in (t.description or "") or PPH_LAINNYA_MARKER in (t.description or "")
+	])
 
 	item = doc.items[0]
 	item.qty = 1
@@ -171,8 +177,9 @@ def validate_pembayaran_retensi(doc):
 def get_gl_entries_pembayaran_retensi(doc, gl_entries):
 	"""Debit akun retensi dengan party supplier, menunjuk PI termin-nya supaya
 	Payment Ledger retensi PI termin itu tertutup; kredit credit_to lewat jurnal
-	supplier bawaan."""
+	supplier bawaan. PPN (debit) dan PPh (kredit) atas retensi lewat jurnal taxes."""
 	doc.make_supplier_gl_entry(gl_entries)
+	doc.make_tax_gl_entries(gl_entries)
 
 	item = doc.items[0]
 	for row in doc.retensi_invoice:
