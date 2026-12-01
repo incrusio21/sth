@@ -772,15 +772,17 @@ frappe.ui.form.on("Payment Entry Reference", {
 			callback: function (r) {
 				if (!r.message) return;
 
-				frappe.model.set_value(cdt, cdn, "payment_term", r.message.payment_term);
-				frappe.model.set_value(cdt, cdn, "allocated_amount", r.message.allocated_amount);
-				frappe.model.set_value(cdt, cdn, "payment_term_outstanding", r.message.payment_term_outstanding);
+				// sesudah handler reference_name bawaan ERPNext, yang mengisi allocated_amount 0
+				// selama akun bank belum dipilih (lihat tulis_alokasi_baris)
+				frappe.after_ajax(() => {
+					row.payment_term = r.message.payment_term;
+					row.payment_term_outstanding = r.message.payment_term_outstanding;
+					tulis_alokasi_baris(frm, row, r.message.allocated_amount);
 
-				if (r.message.no_rekening) {
-					frm.set_value("no_rekening_tujuan", r.message.no_rekening);
-				}
-
-				sync_paid_amount_from_references(frm);
+					if (r.message.no_rekening) {
+						frm.set_value("no_rekening_tujuan", r.message.no_rekening);
+					}
+				});
 			},
 		});
 	},
@@ -843,15 +845,7 @@ function allocate_outstanding_amount(frm, cdt, cdn) {
 		callback: function (r) {
 			if (!r.message) return;
 
-			const dari_paid = alokasi_dari_paid_amount(frm, row, r.message.outstanding_amount);
-			if (dari_paid !== null) {
-				frappe.model.set_value(cdt, cdn, "allocated_amount", dari_paid);
-				return;
-			}
-
-			frappe.model.set_value(cdt, cdn, "allocated_amount", flt(r.message.outstanding_amount));
-
-			sync_paid_amount_from_references(frm);
+			frappe.after_ajax(() => tulis_alokasi_baris(frm, row, r.message.outstanding_amount));
 		},
 	});
 }
@@ -1035,16 +1029,28 @@ function alokasikan_baris_reference(frm, cdn) {
 		const row = (doc.references || []).find((d) => d.name === cdn);
 		if (!row || !row.reference_name) return;
 
-		const dari_paid = alokasi_dari_paid_amount(frm, row, row.outstanding_amount);
-		if (dari_paid !== null) {
-			row.allocated_amount = dari_paid;
-			frm.refresh_field("references");
-			frm.events.set_total_allocated_amount(frm);
-			frm.dirty();
-			return;
-		}
+		tulis_alokasi_baris(frm, row, row.outstanding_amount);
+	});
+}
 
-		row.allocated_amount = flt(row.outstanding_amount);
+// Mengisi allocated_amount satu baris reference. Kalau paid_amount sudah diisi dan masih
+// bersisa, alokasinya dari sisa itu dan paid_amount dibiarkan; kalau tidak, sebesar
+// `penuh` (outstanding / sisa termin) lalu paid_amount mengikuti total alokasi.
+//
+// Semua nilai ditulis langsung ke dokumen, bukan lewat set_value: set_value paid_amount
+// memicu ERPNext (allocate_party_amount_against_ref_docs) membagi ulang alokasi, yang
+// saat akun bank belum dipilih menimpa allocated_amount jadi 0, dan kalau kurs bank 0
+// memunculkan baris Laba/Rugi Selisih Kurs di deductions. Pemanggil harus memanggilnya
+// sesudah handler reference_name bawaan ERPNext selesai (frappe.after_ajax), karena
+// handler itu juga mengisi allocated_amount.
+function tulis_alokasi_baris(frm, row, penuh) {
+	const doc = frm.doc;
+	const dari_paid = alokasi_dari_paid_amount(frm, row, penuh);
+
+	if (dari_paid !== null) {
+		row.allocated_amount = dari_paid;
+	} else {
+		row.allocated_amount = flt(penuh);
 		const total = flt(
 			doc.references.reduce((sum, d) => sum + flt(d.allocated_amount), 0),
 			precision("paid_amount")
@@ -1053,11 +1059,11 @@ function alokasikan_baris_reference(frm, cdn) {
 		doc.paid_amount = doc.received_amount = total;
 		doc.base_paid_amount = flt(total * flt(doc.source_exchange_rate || 1), precision("base_paid_amount"));
 		doc.base_received_amount = flt(total * flt(doc.target_exchange_rate || 1), precision("base_received_amount"));
+	}
 
-		frm.refresh_fields(["references", "paid_amount", "received_amount", "base_paid_amount", "base_received_amount"]);
-		frm.events.set_total_allocated_amount(frm);
-		frm.dirty();
-	});
+	frm.refresh_fields(["references", "paid_amount", "received_amount", "base_paid_amount", "base_received_amount"]);
+	frm.events.set_total_allocated_amount(frm);
+	frm.dirty();
 }
 
 // Kalau paid_amount sudah diisi lebih dulu dan masih ada sisa yang belum dialokasi ke
