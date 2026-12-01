@@ -127,6 +127,17 @@ sth.overrides.make_get_items_dialog_class = function (config) {
 	};
 };
 
+// Purchase Receipt / BAPP yang seluruh qty-nya sudah ditarik ke PINV draft/submit.
+sth.overrides.get_dokumen_tanpa_sisa = function (frm, source_doctype) {
+	return frappe
+		.xcall("sth.custom.sisa_tagihan.get_dokumen_tanpa_sisa", {
+			source_doctype,
+			company: frm.doc.company,
+			exclude_invoice: frm.is_new() ? null : frm.doc.name,
+		})
+		.then((r) => r || []);
+};
+
 erpnext.utils.map_current_doc_original = erpnext.utils.map_current_doc;
 
 erpnext.utils.map_current_doc = function (opts) {
@@ -463,7 +474,17 @@ erpnext.accounts.PurchaseInvoice = class PurchaseInvoice extends erpnext.buying.
 
 			this.frm.add_custom_button(
 				__("Purchase Receipt"),
-				function () {
+				async function () {
+					const get_query_filters = {
+						docstatus: 1,
+						status: ["not in", ["Closed", "Completed", "Return Issued"]],
+						company: me.frm.doc.company,
+						is_return: 0,
+					};
+					// Sembunyikan PR yang qty-nya sudah habis ditarik ke PINV (draft/submit).
+					const tanpa_sisa = await sth.overrides.get_dokumen_tanpa_sisa(me.frm, "Purchase Receipt");
+					if (tanpa_sisa.length) get_query_filters.name = ["not in", tanpa_sisa];
+
 					erpnext.utils.map_current_doc({
 						method: "sth.overrides.purchase_receipt.make_purchase_invoice",
 						source_doctype: "Purchase Receipt",
@@ -473,12 +494,7 @@ erpnext.accounts.PurchaseInvoice = class PurchaseInvoice extends erpnext.buying.
 							posting_date: undefined,
 							purchase_order: undefined
 						},
-						get_query_filters: {
-							docstatus: 1,
-							status: ["not in", ["Closed", "Completed", "Return Issued"]],
-							company: me.frm.doc.company,
-							is_return: 0,
-						},
+						get_query_filters,
 					});
 				},
 				__("Get Items From")

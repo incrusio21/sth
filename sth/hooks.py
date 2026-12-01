@@ -484,6 +484,7 @@ doc_events = {
 		"validate": [
 			"sth.custom.purchase_invoice.check_tanggal_kirim",
 			"sth.custom.purchase_invoice.validate_qty_against_purchase_receipt",
+			"sth.custom.sisa_tagihan.validate_qty_against_bapp",
 			"sth.custom.purchase_invoice.validate_pengakuan_tbs_belum_ditarik",
 			"sth.custom.purchase_invoice.validate_nomor_invoice_unik",
 			"sth.buying_sth.custom.ongkos_angkut_transportir.validate_ongkos_angkut_transportir",
