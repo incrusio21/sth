@@ -17,16 +17,6 @@ frappe.ui.form.on("Supplier Quotation", {
             }
         })
 
-        // ERPNext tidak memfilter cost center baris items SQ per company
-        frm.set_query("cost_center", "items", function (doc) {
-            return {
-                filters: {
-                    company: doc.company,
-                    is_group: 0
-                }
-            }
-        })
-
         frm.set_query("lokasi_pengiriman", function (doc) {
             return {
                 filters: {

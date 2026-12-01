@@ -197,9 +197,13 @@ def samakan_akun_taxes_company(doc, method=None):
 
 
 def samakan_cost_center_company(doc):
-    """Cost center baris items/taxes milik company lain (biasanya dari default user,
-    mis. UMUM - TML pada dokumen APTP) dipindah ke cost center bernama sama milik
-    company dokumen; kalau tidak ada, dikosongkan karena kolom ini tidak wajib."""
+    """Cost center baris items/taxes milik company lain dipindah ke cost center bernama
+    sama milik company dokumen; kalau tidak ada, dikosongkan karena kolom ini tidak wajib.
+
+    Default cost_center Purchase Taxes and Charges adalah ":Company", yaitu cost center
+    company default (PT. TRIMITRA LESTARI -> UMUM - TML), bukan company dokumen. Baris
+    pajak yang dipasang JS sebelum company diganti ikut membawanya dan pilihan dropdown
+    yang sudah terfilter tidak menolongnya."""
     abbr = frappe.get_cached_value("Company", doc.company, "abbr")
     for row in (doc.get("items") or []) + (doc.get("taxes") or []):
         if not row.get("cost_center"):
