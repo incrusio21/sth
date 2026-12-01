@@ -40,10 +40,25 @@ def make_sales_invoice(source_name, target_doc=None, ignore_permissions=False):
 	# 0 qty is accepted, as the qty is uncertain for some items
 	has_unit_price_items = frappe.db.get_value("Sales Order", source_name, "has_unit_price_items")
 
+	# Nilai yang sudah ditagih ikut menghitung Sales Invoice draft (bawaan billed_amt
+	# hanya dari SI submit), supaya SO yang sudah ditarik tidak bisa ditarik lagi.
+	from sth.custom.sisa_tagihan import get_amount_tertagih_map, nama_invoice_target
+
+	billed_map = get_amount_tertagih_map(
+		"so_detail",
+		frappe.get_all("Sales Order Item", {"parent": source_name}, pluck="name"),
+		nama_invoice_target(target_doc),
+	)
+
+	def billed_amt(source):
+		return flt(billed_map.get(source.name, 0))
+
 	def is_unit_price_row(source):
 		return has_unit_price_items and source.qty == 0
 
 	def postprocess(source, target):
+		if not target.get("items"):
+			frappe.throw(_("Semua item Sales Order {0} sudah ditarik ke Sales Invoice (draft/submit).").format(source.name))
 		set_missing_values(source, target)
 		# Get the advance paid Journal Entries in Sales Invoice Advance
 		if target.get("allocate_advances_automatically"):
@@ -74,15 +89,15 @@ def make_sales_invoice(source_name, target_doc=None, ignore_permissions=False):
 	def update_item(source, target, source_parent):
 		if source_parent.has_unit_price_items:
 			# 0 Amount rows (as seen in Unit Price Items) should be mapped as it is
-			pending_amount = flt(source.amount) - flt(source.billed_amt)
+			pending_amount = flt(source.amount) - billed_amt(source)
 			target.amount = pending_amount if flt(source.amount) else 0
 		else:
-			target.amount = flt(source.amount) - flt(source.billed_amt)
+			target.amount = flt(source.amount) - billed_amt(source)
 
 		target.base_amount = target.amount * flt(source_parent.conversion_rate)
 		target.qty = (
 			target.amount / flt(source.rate)
-			if (source.rate and source.billed_amt)
+			if (source.rate and billed_amt(source))
 			else (source.qty if is_unit_price_row(source) else source.qty - source.returned_qty)
 		)
 
@@ -119,7 +134,7 @@ def make_sales_invoice(source_name, target_doc=None, ignore_permissions=False):
 				"condition": lambda doc: (
 					True
 					if is_unit_price_row(doc)
-					else (doc.qty and (doc.base_amount == 0 or abs(doc.billed_amt) < abs(doc.amount)))
+					else (doc.qty and (doc.base_amount == 0 or abs(billed_amt(doc)) < abs(doc.amount)))
 				),
 			},
 			"Sales Taxes and Charges": {

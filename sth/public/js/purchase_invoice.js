@@ -124,7 +124,17 @@ frappe.ui.form.on("Purchase Invoice", {
 
             frm.add_custom_button(
                 __("BAPP"),
-                function () {
+                async function () {
+                    // Sembunyikan BAPP yang qty-nya sudah habis ditarik ke PINV (draft/submit).
+                    // Diambil sebelum frappe.call di-patch di bawah.
+                    const tanpa_sisa = await sth.overrides.get_dokumen_tanpa_sisa(frm, "BAPP");
+                    const get_query_filters = {
+                        docstatus: 1,
+                        status: ["not in", ["Closed", "Completed", "Return Issued"]],
+                        company: frm.doc.company,
+                    };
+                    if (tanpa_sisa.length) get_query_filters.name = ["not in", tanpa_sisa];
+
                     const _orig = frappe.call.bind(frappe);
 
                     frappe.call = function (opts, ...rest) {
@@ -194,11 +204,7 @@ frappe.ui.form.on("Purchase Invoice", {
                             supplier: frm.doc.supplier || undefined,
                             posting_date: undefined,
                         },
-                        get_query_filters: {
-                            docstatus: 1,
-                            status: ["not in", ["Closed", "Completed", "Return Issued"]],
-                            company: frm.doc.company,
-                        },
+                        get_query_filters,
                     });
                 },
                 __("Get Items From")

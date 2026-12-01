@@ -251,13 +251,33 @@ def process_employee(employee_id, filters, month_num, year):
 	holiday_dates = {getdate(h.holiday_date) for h in holidays}
 
 	# Get attendance data
+	# attendance_query = """
+	# 	SELECT 
+	# 		a.name as no_transaksi,
+	# 		a.attendance_date as tanggal,
+	# 		a.status_code as absensi
+	# 	FROM 
+	# 		`tabAttendance` a
+	# 	WHERE 
+	# 		a.docstatus = 1
+	# 		AND a.employee = %(employee)s
+	# 		AND MONTH(a.attendance_date) = %(month)s
+	# 		AND YEAR(a.attendance_date) = %(year)s
+	# 	ORDER BY 
+	# 		a.attendance_date
+	# """
 	attendance_query = """
 		SELECT 
 			a.name as no_transaksi,
 			a.attendance_date as tanggal,
-			a.status_code as absensi
+			a.status_code as absensi,
+			a.status as status,
+			a.leave_type as leave_type,
+			IFNULL(lt.is_lwp, 0) as is_lwp
 		FROM 
 			`tabAttendance` a
+		LEFT JOIN `tabLeave Type` lt
+			ON lt.name = a.leave_type
 		WHERE 
 			a.docstatus = 1
 			AND a.employee = %(employee)s
@@ -314,6 +334,14 @@ def process_employee(employee_id, filters, month_num, year):
 			and (absensi or "").strip().upper() == "H"
 		)
 
+		# Cuti yang leave type-nya BUKAN Leave Without Pay tetap dibayar
+		is_cuti_dibayar = bool(
+			attendance_row
+			and attendance_row.status == "On Leave"
+			and attendance_row.leave_type
+			and not attendance_row.is_lwp
+		)
+
 		# Ambil SSA terbaru
 		ssa_list = frappe.get_all(
 			"Salary Structure Assignment",
@@ -361,6 +389,7 @@ def process_employee(employee_id, filters, month_num, year):
 				# pada hari Minggu/libur meskipun tidak masuk
 				boleh_dapat_gaji = sudah_dijalani and (
 					is_hadir
+					or is_cuti_dibayar
 					or (is_hari_libur and is_pkwt_pkwtt)
 				)
 

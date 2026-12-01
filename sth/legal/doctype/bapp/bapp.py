@@ -1123,7 +1123,11 @@ def make_purchase_invoice(source_name, target_doc=None, args=None, selected_item
 
 	if doc.items:
 		portion = frappe.db.get_value("Proposal Schedule", doc.term_detail, "invoice_portion") if doc.term_detail else 0
-		invoiced_qty_map = get_invoiced_qty_map(source_name)
+		# PINV draft ikut dihitung supaya BAPP yang sudah ditarik tidak bisa ditarik lagi
+		from sth.custom.sisa_tagihan import get_qty_tertagih_map, nama_pinv_target
+		invoiced_qty_map = get_qty_tertagih_map(
+			"bapp_detail", {d.name: d.rate for d in doc.items}, nama_pinv_target(target_doc)
+		)
 
 		# BAPP yang submit sebelum set_item_global masih menyimpan item code kosong
 		item_global = None

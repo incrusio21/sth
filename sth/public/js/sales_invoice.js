@@ -533,7 +533,17 @@ erpnext.accounts.SalesInvoiceControllerCustom = class SalesInvoiceController ext
 		var me = this;
 		this.$sales_order_btn = this.frm.add_custom_button(
 			__("Sales Order"),
-			function () {
+			async function () {
+				const get_query_filters = {
+					docstatus: 1,
+					status: ["not in", ["Closed", "On Hold"]],
+					per_billed: ["<", 99.99],
+					company: me.frm.doc.company,
+				};
+				// Sembunyikan SO yang nilainya sudah habis ditarik ke SI (draft/submit).
+				const tanpa_sisa = await get_dokumen_tanpa_sisa(me.frm, "Sales Order");
+				if (tanpa_sisa.length) get_query_filters.name = ["not in", tanpa_sisa];
+
 				erpnext.utils.map_current_doc({
 					method: "sth.overrides.sales_order.make_sales_invoice",
 					source_doctype: "Sales Order",
@@ -544,12 +554,7 @@ erpnext.accounts.SalesInvoiceControllerCustom = class SalesInvoiceController ext
 
 						
 					},
-					get_query_filters: {
-						docstatus: 1,
-						status: ["not in", ["Closed", "On Hold"]],
-						per_billed: ["<", 99.99],
-						company: me.frm.doc.company,
-					},
+					get_query_filters,
 				});
 			},
 			__("Get Items From")
@@ -589,9 +594,12 @@ erpnext.accounts.SalesInvoiceControllerCustom = class SalesInvoiceController ext
 		var me = this;
 		this.$delivery_note_btn = this.frm.add_custom_button(
 			__("Delivery Note"),
-			function () {
+			async function () {
+				// Sembunyikan DN yang qty-nya sudah habis ditarik ke SI (draft/submit).
+				const tanpa_sisa = await get_dokumen_tanpa_sisa(me.frm, "Delivery Note");
+
 				erpnext.utils.map_current_doc({
-					method: "erpnext.stock.doctype.delivery_note.delivery_note.make_sales_invoice",
+					method: "sth.overrides.delivery_note.make_sales_invoice",
 					source_doctype: "Delivery Note",
 					target: me.frm,
 					date_field: "posting_date",
@@ -605,6 +613,7 @@ erpnext.accounts.SalesInvoiceControllerCustom = class SalesInvoiceController ext
 							is_return: 0,
 						};
 						if (me.frm.doc.customer) filters["customer"] = me.frm.doc.customer;
+						if (tanpa_sisa.length) filters["name"] = ["not in", tanpa_sisa];
 						return {
 							query: "erpnext.controllers.queries.get_delivery_notes_to_be_billed",
 							filters: filters,
@@ -878,3 +887,13 @@ function set_rate_precision(frm){
 // for backward compatibility: combine new and previous states
 extend_cscript(cur_frm.cscript, new erpnext.accounts.SalesInvoiceControllerCustom({ frm: cur_frm }));
 
+// Sales Order / Delivery Note yang seluruhnya sudah ditarik ke Sales Invoice draft/submit.
+function get_dokumen_tanpa_sisa(frm, source_doctype) {
+	return frappe
+		.xcall("sth.custom.sisa_tagihan.get_dokumen_tanpa_sisa", {
+			source_doctype,
+			company: frm.doc.company,
+			exclude_invoice: frm.is_new() ? null : frm.doc.name,
+		})
+		.then((r) => r || []);
+}
