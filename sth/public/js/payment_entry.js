@@ -1074,7 +1074,12 @@ function alokasi_dari_paid_amount(frm, row, outstanding) {
 	outstanding = flt(outstanding);
 	if (outstanding <= 0) return null;
 
-	const dibayar = flt(doc.payment_type == "Receive" ? doc.paid_amount : doc.received_amount);
+	// received_amount baru disalin dari paid_amount oleh ERPNext setelah akun bank dipilih
+	// (mata uang kedua sisi harus diketahui), jadi kalau sisi party masih 0 pakai sisi lain
+	const dibayar =
+		doc.payment_type == "Receive"
+			? flt(doc.paid_amount) || flt(doc.received_amount)
+			: flt(doc.received_amount) || flt(doc.paid_amount);
 	const teralokasi_lain = (doc.references || [])
 		.filter((d) => d.name !== row.name)
 		.reduce((sum, d) => sum + flt(d.allocated_amount), 0);
