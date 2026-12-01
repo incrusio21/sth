@@ -248,46 +248,11 @@ frappe.ui.form.on("Payment Entry", {
 			let row = locals[cdt][cdn];
 
 			if (row.reference_doctype) {
-				let filters = {
-					docstatus: 1,
-					company: doc.company
-				};
-
-				if (row.reference_doctype === "Purchase Invoice" || row.reference_doctype === "Purchase Order") {
-					if (doc.party_type === "Supplier" && doc.party) {
-						filters.supplier = doc.party;
-					}
-				} else if (row.reference_doctype === "Sales Invoice" || row.reference_doctype === "Sales Order") {
-					if (doc.party_type === "Customer" && doc.party) {
-						filters.customer = doc.party;
-					}
-				} else if (row.reference_doctype === "Journal Entry") {
-					if (doc.party_type && doc.party) {
-						filters.pay_to_recd_from = doc.party;
-					}
-				} else if (row.reference_doctype === "Ganti Rugi Lahan" && doc.party) {
-					if (doc.party_type === "Daftar Masyarakat") {
-						// GRL tidak punya field party; pemilik lahannya ada di items. Disamakan
-						// dengan validasi server (pemilik_lahan_grl): baris perangkat desa
-						// tidak dihitung, karena pemilik_lahan di sana orang perangkat desanya.
-						return {
-							filters: [
-								["Ganti Rugi Lahan", "docstatus", "=", 1],
-								["Ganti Rugi Lahan", "company", "=", doc.company],
-								["Ganti Rugi Lahan Item", "pemilik_lahan", "=", doc.party],
-								["Ganti Rugi Lahan Item", "perangkat_desa", "!=", "Ya"],
-							],
-						};
-					}
-
-					if (doc.party_type === "Employee") {
-						filters.employee = doc.party;
-					}
-				}
-
-				return { filters: filters };
+				return { filters: filter_reference_name(doc, row.reference_doctype) };
 			}
 		});
+
+		muat_meta_reference(frm);
 
 		frm.ignore_doctypes_on_cancel_all = ["Deposito Interest", "Deposito", "Disbursement Loan", "Installment Loan", "Payment Voucher Kas"];
 
@@ -718,7 +683,64 @@ frappe.ui.form.on("Payment Entry Payroll", {
 	},
 });
 
+// Filter No Dokumen reference sesuai party, untuk semua reference doctype dan party
+// type. Disamakan dengan validate_reference_documents di server: dokumen reference
+// harus punya field bernama party type (supplier, customer, employee, ...) yang
+// isinya party itu. Pengecualian:
+// - Journal Entry: party ada di baris akun (validate_journal_entry).
+// - Ganti Rugi Lahan untuk Daftar Masyarakat: pemilik lahan ada di items
+//   (pemilik_lahan_grl); baris perangkat desa tidak dihitung, karena pemilik_lahan
+//   di sana orang perangkat desanya.
+// - Doctype tanpa field party (Dividen, Deposito Interest) memakai party bawaan
+//   Payment Settings, jadi tidak difilter party.
+// Field party dibaca dari meta doctype reference; meta dimuat lewat
+// muat_meta_reference saat reference_doctype dipilih dan saat form dibuka.
+function filter_reference_name(doc, reference_doctype) {
+	const filters = [[reference_doctype, "docstatus", "=", 1]];
+
+	// Dividen tidak punya field company. Selama meta belum termuat, company tetap difilter.
+	if (!locals.DocType[reference_doctype] || frappe.meta.has_field(reference_doctype, "company")) {
+		filters.push([reference_doctype, "company", "=", doc.company]);
+	}
+
+	if (!doc.party_type || !doc.party) {
+		return filters;
+	}
+
+	if (reference_doctype === "Journal Entry") {
+		filters.push(
+			["Journal Entry Account", "party_type", "=", doc.party_type],
+			["Journal Entry Account", "party", "=", doc.party]
+		);
+	} else if (reference_doctype === "Ganti Rugi Lahan" && doc.party_type === "Daftar Masyarakat") {
+		filters.push(
+			["Ganti Rugi Lahan Item", "pemilik_lahan", "=", doc.party],
+			["Ganti Rugi Lahan Item", "perangkat_desa", "!=", "Ya"]
+		);
+	} else {
+		const party_field = frappe.scrub(doc.party_type);
+		if (frappe.meta.has_field(reference_doctype, party_field)) {
+			filters.push([reference_doctype, party_field, "=", doc.party]);
+		}
+	}
+
+	return filters;
+}
+
+function muat_meta_reference(frm) {
+	const doctypes = [...new Set((frm.doc.references || []).map((d) => d.reference_doctype).filter(Boolean))];
+	doctypes.forEach((dt) => {
+		if (!locals.DocType[dt]) {
+			frappe.model.with_doctype(dt);
+		}
+	});
+}
+
 frappe.ui.form.on("Payment Entry Reference", {
+	reference_doctype(frm) {
+		muat_meta_reference(frm);
+	},
+
 	payment_term(frm, cdt, cdn) {
 		let row = locals[cdt][cdn];
 
