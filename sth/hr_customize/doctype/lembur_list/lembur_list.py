@@ -17,6 +17,7 @@ class LemburList(Document):
 		self.validate_employee_overtime()
 		self.validate_detail_overtime()
 		self.set_missing_value()
+		self.set_salary_component()
 		self.set_natura_price()
 		self.calculate()
 
@@ -62,11 +63,20 @@ class LemburList(Document):
 			frappe.throw(tgl_lembur_sama)
 
 	def set_missing_value(self):
-		if not self.salary_component:
-			self.salary_component = get_overtime_settings("default_salary_component")
 
 		if getdate(self.posting_date).month != self.month_number:
 			frappe.throw("Posting Date does not match the period of {}".format(self.month_period))
+
+	def set_salary_component(self):
+		components = get_overtime_settings("component_details")
+
+		self.salary_component = None
+		for c in components:
+			if c.company == self.company and c.unit == self.unit and c.kriteria == self.kriteria:
+				self.salary_component = c.salary_component
+
+		if not self.salary_component:
+			self.salary_component = get_overtime_settings("default_salary_component")
 
 	def set_natura_price(self):
 		self.natura_price = 0
