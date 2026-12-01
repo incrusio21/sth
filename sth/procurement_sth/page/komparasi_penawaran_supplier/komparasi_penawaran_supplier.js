@@ -398,7 +398,7 @@ class SupplierComparasion {
 		})
 
 		let columns = [
-			{ title: "No", field: "idx", formatter: "number", headerSort: false, headerHozAlign: "center", hozAlign: "center", resizable: false, frozen: true },
+			{ title: "No", formatter: "rownum", headerSort: false, headerHozAlign: "center", hozAlign: "center", resizable: false, frozen: true },
 			{
 				title: "Kode Barang", field: "kode_barang", headerSort: false, frozen: true, width: 100, headerHozAlign: "center",
 				cellClick: function (e, cell) {
