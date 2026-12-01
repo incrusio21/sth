@@ -44,6 +44,13 @@
 
 		li[data-list="bullet"]::before { content: "\2022"; }
 
+		.ql-editor table {
+			table-layout: fixed;
+			width: 100%;
+		}
+		.ql-editor table {
+			border-collapse: collapse;
+		}
 	{% if print_style %}
 		{{ print_style }}
 	{% endif %}

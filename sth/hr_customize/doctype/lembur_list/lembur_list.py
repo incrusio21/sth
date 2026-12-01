@@ -263,7 +263,7 @@ class LemburList(Document):
 			if d.overtime_date in tanggal_lembur:
 				continue
 			
-			generate_duplicate_key(d, "duplicate_key", [self.employee, d.overtime_date])
+			generate_duplicate_key(d, "duplicate_key", [self.employee, str(d.overtime_date)])
 			tanggal_lembur.append(d.overtime_date)
 
 	def on_submit(self):
