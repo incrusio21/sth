@@ -820,7 +820,8 @@ function fetch_payment_term_outstanding(frm, cdt, cdn) {
 // Purchase Invoice / Purchase Order yang dipilih manual di references langsung dialokasi
 // penuh sebesar outstanding-nya, lalu paid_amount mengikuti total alokasi. outstanding PO
 // adalah grand total dikurangi uang muka yang sudah dibayar. kalau mau bayar sebagian,
-// allocated_amount tinggal diubah manual.
+// allocated_amount tinggal diubah manual. Kalau paid_amount sudah diisi lebih dulu,
+// alokasinya diambil dari sisa paid_amount (lihat alokasi_dari_paid_amount).
 function allocate_outstanding_amount(frm, cdt, cdn) {
 	let row = locals[cdt][cdn];
 
@@ -841,6 +842,12 @@ function allocate_outstanding_amount(frm, cdt, cdn) {
 		},
 		callback: function (r) {
 			if (!r.message) return;
+
+			const dari_paid = alokasi_dari_paid_amount(frm, row, r.message.outstanding_amount);
+			if (dari_paid !== null) {
+				frappe.model.set_value(cdt, cdn, "allocated_amount", dari_paid);
+				return;
+			}
 
 			frappe.model.set_value(cdt, cdn, "allocated_amount", flt(r.message.outstanding_amount));
 
@@ -1028,6 +1035,15 @@ function alokasikan_baris_reference(frm, cdn) {
 		const row = (doc.references || []).find((d) => d.name === cdn);
 		if (!row || !row.reference_name) return;
 
+		const dari_paid = alokasi_dari_paid_amount(frm, row, row.outstanding_amount);
+		if (dari_paid !== null) {
+			row.allocated_amount = dari_paid;
+			frm.refresh_field("references");
+			frm.events.set_total_allocated_amount(frm);
+			frm.dirty();
+			return;
+		}
+
 		row.allocated_amount = flt(row.outstanding_amount);
 		const total = flt(
 			doc.references.reduce((sum, d) => sum + flt(d.allocated_amount), 0),
@@ -1042,6 +1058,30 @@ function alokasikan_baris_reference(frm, cdn) {
 		frm.events.set_total_allocated_amount(frm);
 		frm.dirty();
 	});
+}
+
+// Kalau paid_amount sudah diisi lebih dulu dan masih ada sisa yang belum dialokasi ke
+// baris reference lain, baris reference yang baru dipilih dialokasi dari sisa itu
+// (maksimal sebesar outstanding-nya) dan paid_amount dibiarkan. Mengembalikan null kalau
+// tidak ada sisa (paid_amount kosong, atau sudah habis oleh baris lain, termasuk paid_amount
+// hasil alokasi otomatis sebelumnya): pemanggil lalu memakai alur lama, yaitu alokasi
+// sebesar outstanding dan paid_amount mengikuti total alokasi.
+//
+// Nilai yang dialokasi ke references adalah sisi party: paid_amount untuk Receive,
+// received_amount untuk Pay, sama seperti ERPNext.
+function alokasi_dari_paid_amount(frm, row, outstanding) {
+	const doc = frm.doc;
+	outstanding = flt(outstanding);
+	if (outstanding <= 0) return null;
+
+	const dibayar = flt(doc.payment_type == "Receive" ? doc.paid_amount : doc.received_amount);
+	const teralokasi_lain = (doc.references || [])
+		.filter((d) => d.name !== row.name)
+		.reduce((sum, d) => sum + flt(d.allocated_amount), 0);
+	const sisa = flt(dibayar - teralokasi_lain, precision("allocated_amount", row));
+	if (sisa <= 0) return null;
+
+	return Math.min(sisa, outstanding);
 }
 
 function sync_paid_amount_from_references(frm) {
