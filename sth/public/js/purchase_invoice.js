@@ -94,7 +94,19 @@ frappe.ui.form.on("Purchase Invoice", {
         if (frm.doc.docstatus == 0) {
             frm.add_custom_button(
                 __("Pengakuan Pembelian TBS"),
-                function () {
+                async function () {
+                    // Sembunyikan PTBS yang sudah ditarik ke PINV lain (draft/submit).
+                    const terpakai = await frappe.xcall(
+                        "sth.sales_sth.doctype.pengakuan_pembelian_tbs.pengakuan_pembelian_tbs.get_ptbs_terpakai",
+                        { exclude_invoice: frm.is_new() ? null : frm.doc.name }
+                    );
+                    const get_query_filters = {
+                        docstatus: 1,
+                        nama_supplier: frm.doc.supplier,
+                        unit: frm.doc.unit,
+                    };
+                    if (terpakai?.length) get_query_filters.name = ["not in", terpakai];
+
                     erpnext.utils.map_current_doc({
                         method: "sth.sales_sth.doctype.pengakuan_pembelian_tbs.pengakuan_pembelian_tbs.make_purchase_invoice",
                         source_doctype: "Pengakuan Pembelian TBS",
@@ -104,11 +116,7 @@ frappe.ui.form.on("Purchase Invoice", {
                             unit: frm.doc.unit || undefined,
                             tanggal: undefined,
                         },
-                        get_query_filters: {
-                            docstatus: 1,
-                            nama_supplier: frm.doc.supplier,
-                            unit: frm.doc.unit,
-                        },
+                        get_query_filters,
                     });
                 },
                 __("Get Items From")
@@ -116,7 +124,17 @@ frappe.ui.form.on("Purchase Invoice", {
 
             frm.add_custom_button(
                 __("BAPP"),
-                function () {
+                async function () {
+                    // Sembunyikan BAPP yang qty-nya sudah habis ditarik ke PINV (draft/submit).
+                    // Diambil sebelum frappe.call di-patch di bawah.
+                    const tanpa_sisa = await sth.overrides.get_dokumen_tanpa_sisa(frm, "BAPP");
+                    const get_query_filters = {
+                        docstatus: 1,
+                        status: ["not in", ["Closed", "Completed", "Return Issued"]],
+                        company: frm.doc.company,
+                    };
+                    if (tanpa_sisa.length) get_query_filters.name = ["not in", tanpa_sisa];
+
                     const _orig = frappe.call.bind(frappe);
 
                     frappe.call = function (opts, ...rest) {
@@ -186,11 +204,7 @@ frappe.ui.form.on("Purchase Invoice", {
                             supplier: frm.doc.supplier || undefined,
                             posting_date: undefined,
                         },
-                        get_query_filters: {
-                            docstatus: 1,
-                            status: ["not in", ["Closed", "Completed", "Return Issued"]],
-                            company: frm.doc.company,
-                        },
+                        get_query_filters,
                     });
                 },
                 __("Get Items From")
@@ -263,10 +277,14 @@ frappe.ui.form.on("Purchase Invoice", {
         frm.set_query("document_no", function (doc) {
             let filters = {}
             if (doc.invoice_type == "Pengakuan Pembelian TBS") {
-                filters = {
-                    company: doc.company,
-                    nama_supplier: doc.supplier,
-                    docstatus: 1,
+                // Hanya PTBS yang belum ditarik ke PINV lain (draft/submit).
+                return {
+                    query: "sth.sales_sth.doctype.pengakuan_pembelian_tbs.pengakuan_pembelian_tbs.query_ptbs_belum_ditarik",
+                    filters: {
+                        company: doc.company,
+                        nama_supplier: doc.supplier,
+                        exclude_invoice: doc.__islocal ? null : doc.name,
+                    },
                 }
             } else if (doc.invoice_type == "Ongkos Angkut Transportir") {
                 // DO tidak punya field supplier; transportirnya ada di tabel armada.

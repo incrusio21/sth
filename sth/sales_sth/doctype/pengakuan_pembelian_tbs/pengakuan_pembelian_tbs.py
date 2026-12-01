@@ -328,6 +328,55 @@ class PengakuanPembelianTBS(Document):
 def get_rate(jarak,item_code="TBS"):
 	return frappe.get_value("Item Price",{"item_code":item_code,"price_list": jarak},["price_list_rate"])
 
+def get_ptbs_sudah_ditarik(exclude_invoice=None):
+	"""Pengakuan Pembelian TBS yang sudah ditarik ke Purchase Invoice draft/submit.
+
+	Referensinya ada di Purchase Invoice.document_no. PINV yang dibatalkan tidak
+	dihitung, jadi PTBS-nya bisa ditarik lagi."""
+	filters = {
+		"invoice_type": "Pengakuan Pembelian TBS",
+		"document_no": ["is", "set"],
+		"docstatus": ["<", 2],
+	}
+	if exclude_invoice:
+		filters["name"] = ["!=", exclude_invoice]
+
+	return frappe.get_all("Purchase Invoice", filters=filters, pluck="document_no", distinct=True)
+
+
+@frappe.whitelist()
+def get_ptbs_terpakai(exclude_invoice=None):
+	return get_ptbs_sudah_ditarik(exclude_invoice)
+
+
+@frappe.whitelist()
+@frappe.validate_and_sanitize_search_inputs
+def query_ptbs_belum_ditarik(doctype, txt, searchfield, start, page_len, filters):
+	filters = dict(filters or {})
+	exclude_invoice = filters.pop("exclude_invoice", None)
+	filters["docstatus"] = 1
+
+	list_filters = [[doctype, k, "=", v] for k, v in filters.items() if v not in (None, "")]
+	terpakai = get_ptbs_sudah_ditarik(exclude_invoice)
+	if terpakai:
+		list_filters.append([doctype, "name", "not in", terpakai])
+
+	or_filters = None
+	if txt:
+		or_filters = [[doctype, f, "like", f"%{txt}%"] for f in ("name", "nama_supplier_name")]
+
+	return frappe.get_list(
+		doctype,
+		filters=list_filters,
+		or_filters=or_filters,
+		fields=["name", "nama_supplier_name", "tanggal"],
+		order_by="tanggal desc, name desc",
+		limit_start=start,
+		limit_page_length=page_len,
+		as_list=True,
+	)
+
+
 @frappe.whitelist()
 def make_purchase_invoice(source_name, target_doc=None):
 

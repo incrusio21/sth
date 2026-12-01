@@ -38,12 +38,12 @@ class LemburList(Document):
 		tgl_lembur_sama = ''
 		tanggal_lembur = []
 		for row in self.details:
-			if row.overtime_date in tanggal_lembur:
-				tgl_lembur_sama += " Overtime date {} in row {} is already taken. Please check again ".format(
-					format_date(row.overtime_date, "dd-mm-yyyy"), 
-					row.idx
-				) + '<br>'
-				continue
+			# if row.overtime_date in tanggal_lembur:
+			# 	tgl_lembur_sama += " Overtime date {} in row {} is already taken. Please check again ".format(
+			# 		format_date(row.overtime_date, "dd-mm-yyyy"), 
+			# 		row.idx
+			# 	) + '<br>'
+			# 	continue
 			
 			if getdate(row.overtime_date).month != self.month_number:
 				frappe.throw("Overtime on {} #Row {} does not match the period of {}".format(
@@ -57,7 +57,7 @@ class LemburList(Document):
 			# 	frappe.throw("Tanggal lembur tidak boleh lebih besar dari {}".format(today()) + '<br>')
 
 			# tanggal tidak boleh sama
-			tanggal_lembur.append(row.overtime_date)
+			# tanggal_lembur.append(row.overtime_date)
 			
 		if tgl_lembur_sama:
 			frappe.throw(tgl_lembur_sama)
@@ -258,9 +258,14 @@ class LemburList(Document):
 		return flt(ssa[0][0] + self.natura_price, self.precision("overtime_amount"))
 	
 	def before_submit(self):
+		tanggal_lembur = []
 		for d in self.details:
+			if d.overtime_date in tanggal_lembur:
+				continue
+			
 			generate_duplicate_key(d, "duplicate_key", [self.employee, d.overtime_date])
-		
+			tanggal_lembur.append(d.overtime_date)
+
 	def on_submit(self):
 		self.create_or_update_payment_log()
 

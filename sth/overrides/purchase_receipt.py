@@ -744,11 +744,15 @@ def _save_gl_entries(gl_entries: list[dict], cancel: bool):
 @frappe.whitelist()
 def make_purchase_invoice(source_name, target_doc=None, args=None):
 	from erpnext.accounts.party import get_payment_terms_template
-	from erpnext.stock.doctype.purchase_receipt.purchase_receipt import get_returned_qty_map,get_invoiced_qty_map,merge_taxes
+	from erpnext.stock.doctype.purchase_receipt.purchase_receipt import get_returned_qty_map,merge_taxes
+	from sth.custom.sisa_tagihan import get_qty_tertagih_map, nama_pinv_target
 
 	doc = frappe.get_doc("Purchase Receipt", source_name)
 	returned_qty_map = get_returned_qty_map(source_name)
-	invoiced_qty_map = get_invoiced_qty_map(source_name)
+	# PINV draft ikut dihitung supaya PR yang sudah ditarik tidak bisa ditarik lagi
+	invoiced_qty_map = get_qty_tertagih_map(
+		"pr_detail", {d.name: d.rate for d in doc.items}, nama_pinv_target(target_doc)
+	)
 
 	def set_missing_values(source, target):
 		if len(target.get("items")) == 0:
