@@ -4,6 +4,8 @@ from frappe.utils import flt, getdate, today
 from datetime import datetime, timedelta
 import calendar
 
+GRADE_DITAMPILKAN = "NON STAFF"
+
 def execute(filters=None):
 	columns = get_columns()
 	data = get_data(filters)
@@ -120,6 +122,9 @@ def get_employees_with_attendance(filters, month_num, year):
 			""")
 
 		# Validasi filter tambahan
+		if employee_doc.grade != GRADE_DITAMPILKAN:
+			return []
+
 		if filters.get("unit") and employee_doc.unit != filters.get("unit"):
 			return []
 
@@ -148,6 +153,7 @@ def get_employees_with_attendance(filters, month_num, year):
 			AND b.custom_kriteria = "Non Satuan Hasil"
 		WHERE
 			a.docstatus = 1
+			AND b.grade = %(grade)s
 			AND MONTH(a.attendance_date) = %(month)s
 			AND YEAR(a.attendance_date) = %(year)s
 			AND (
@@ -170,6 +176,7 @@ def get_employees_with_attendance(filters, month_num, year):
 	employees = frappe.db.sql(query, {
 		"month": month_num,
 		"year": year,
+		"grade": GRADE_DITAMPILKAN,
 		"unit": filters.get("unit"),
 		"employment_type": filters.get("employment_type"),
 		"divisi": filters.get("divisi")
