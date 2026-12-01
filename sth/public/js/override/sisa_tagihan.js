@@ -14,6 +14,7 @@ sth.sisa_tagihan.TUJUAN = [
 	"Delivery Note",
 	"Delivery Order",
 	"Sales Invoice",
+	"Surat Jalan",
 ];
 
 sth.sisa_tagihan.tambah_filter = function (opts, names) {

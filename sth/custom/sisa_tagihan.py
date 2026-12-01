@@ -285,7 +285,32 @@ REFERENSI = {
 	"Sales Invoice": [
 		frappe._dict(field="dn_detail", source="Delivery Note", basis="qty"),
 	],
+	# qty Surat Jalan ada di kolom "jumlah"
+	"Surat Jalan": [
+		frappe._dict(field="po_detail", source="Purchase Order", basis="qty", qty="jumlah"),
+		frappe._dict(
+			field="ppb_detail", source="Permintaan Pengeluaran Barang", basis="qty", qty="jumlah",
+			source_qty="jumlah", company_field="pt_pemilik_barang",
+		),
+	],
 }
+
+
+def _kolom_qty(e):
+	"""(kolom qty di item tujuan, kolom qty di item sumber) untuk entri e."""
+	if e.basis == "stock_qty":
+		return "stock_qty", "stock_qty"
+	return e.get("qty") or "qty", e.get("source_qty") or "qty"
+
+
+def _baris_sumber(e, filters):
+	"""Baris item sumber dengan kolom qty (dan rate kalau ada) sesuai entri e."""
+	source_child = f"{e.source} Item"
+	_qty, source_qty = _kolom_qty(e)
+	fields = ["name", "parent", source_qty]
+	if frappe.db.has_column(source_child, "rate"):
+		fields.append("rate")
+	return {d.name: d for d in frappe.get_all(source_child, filters=filters, fields=fields)}
 
 
 def _referensi(target_doctype):
@@ -296,13 +321,14 @@ def _referensi(target_doctype):
 
 def _qty_tertagih(target_doctype, e, source_rows, exclude):
 	"""{detail sumber: qty yang sudah ditarik ke target_doctype} dalam satuan e.basis."""
-	if e.basis == "stock_qty":
+	qty, _source_qty = _kolom_qty(e)
+	if qty != "qty":
 		rows = _tertagih(
-			f"{target_doctype} Item", target_doctype, e.field, "SUM(ii.stock_qty) AS qty",
+			f"{target_doctype} Item", target_doctype, e.field, f"SUM(ii.`{qty}`) AS qty",
 			list(source_rows), exclude,
 		)
 		return {r.detail: flt(r.qty) for r in rows}
-	return get_qty_tertagih_map(e.field, {k: v.rate for k, v in source_rows.items()}, exclude, target_doctype)
+	return get_qty_tertagih_map(e.field, {k: v.get("rate") for k, v in source_rows.items()}, exclude, target_doctype)
 
 
 def batasi_ke_sisa(doc, exclude=None):
@@ -323,25 +349,22 @@ def batasi_ke_sisa(doc, exclude=None):
 		if not baris:
 			continue
 
-		source_child = f"{e.source} Item"
-		fields = ["name", "parent", "qty", "rate"] + (["stock_qty"] if e.basis == "stock_qty" else [])
-		source_rows = {
-			d.name: d
-			for d in frappe.get_all(source_child, filters={"name": ["in", list({r.get(e.field) for r in baris})]}, fields=fields)
-		}
+		qty_field, source_qty = _kolom_qty(e)
+		qty_field = e.get("qty") or "qty"  # yang diubah di baris tujuan selalu qty-nya sendiri
+		source_rows = _baris_sumber(e, {"name": ["in", list({r.get(e.field) for r in baris})]})
 		tertagih = _qty_tertagih(doc.doctype, e, source_rows, exclude)
-		sisa = {k: flt(v.get(e.basis)) - tertagih.get(k, 0) for k, v in source_rows.items()}
+		sisa = {k: flt(v.get(source_qty)) - tertagih.get(k, 0) for k, v in source_rows.items()}
 
 		for r in baris:
 			detail = r.get(e.field)
 			if detail not in sisa:
 				continue
 			faktor = (flt(r.get("conversion_factor")) or 1) if e.basis == "stock_qty" else 1
-			qty_baris = flt(r.qty) * faktor
+			qty_baris = flt(r.get(qty_field)) * faktor
 			boleh = max(flt(sisa[detail], 9), 0)
 			if qty_baris > 0 and qty_baris > boleh:
 				berubah = True
-				_set_qty(r, boleh / faktor)
+				_set_qty(r, boleh / faktor, qty_field)
 				if boleh <= 0:
 					dibuang.append(r)
 					sumber_habis.add(source_rows[detail].parent)
@@ -374,8 +397,10 @@ def batasi_ke_sisa(doc, exclude=None):
 	return doc
 
 
-def _set_qty(row, qty):
-	row.qty = flt(qty, row.precision("qty") if hasattr(row, "precision") else 9)
+def _set_qty(row, qty, qty_field="qty"):
+	row.set(qty_field, flt(qty, row.precision(qty_field) or 9))
+	if qty_field != "qty":
+		return
 	if row.meta.has_field("stock_qty"):
 		row.stock_qty = flt(row.qty) * (flt(row.get("conversion_factor")) or 1)
 	if row.meta.has_field("received_qty"):
@@ -396,8 +421,9 @@ def get_sumber_tanpa_sisa(source_doctype, target_doctype, company=None, exclude=
 	filters = {"docstatus": 1}
 	if frappe.db.has_column(source_doctype, "status"):
 		filters["status"] = ["not in", ["Closed", "Completed", "Stopped", "Cancelled"]]
-	if company and frappe.db.has_column(source_doctype, "company"):
-		filters["company"] = company
+	company_field = e.get("company_field") or "company"
+	if company and frappe.db.has_column(source_doctype, company_field):
+		filters[company_field] = company
 	if frappe.db.has_column(source_doctype, "is_return"):
 		filters["is_return"] = 0
 
@@ -405,9 +431,9 @@ def get_sumber_tanpa_sisa(source_doctype, target_doctype, company=None, exclude=
 	if not names:
 		return []
 
-	fields = ["name", "parent", "qty", "rate"] + (["stock_qty"] if e.basis == "stock_qty" else [])
-	items = {d.name: d for d in frappe.get_all(f"{source_doctype} Item", filters={"parent": ["in", names]}, fields=fields)}
+	_qty, source_qty = _kolom_qty(e)
+	items = _baris_sumber(e, {"parent": ["in", names]})
 	tertagih = _qty_tertagih(target_doctype, e, items, exclude)
 
-	ada_sisa = {d.parent for k, d in items.items() if flt(flt(d.get(e.basis)) - tertagih.get(k, 0), 9) > 0}
+	ada_sisa = {d.parent for k, d in items.items() if flt(flt(d.get(source_qty)) - tertagih.get(k, 0), 9) > 0}
 	return [n for n in names if n not in ada_sisa]
