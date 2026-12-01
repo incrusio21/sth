@@ -830,4 +830,7 @@ erpnext.accounts.PurchaseInvoice = class PurchaseInvoice extends erpnext.buying.
 cur_frm.script_manager.make(erpnext.accounts.PurchaseInvoice);
 
 // override di atas menimpa map_current_doc global; pasang lagi filter sisa generiknya
-erpnext.utils.map_current_doc = sth.sisa_tagihan.bungkus(erpnext.utils.map_current_doc);
+// sth.sisa_tagihan ada di sth.bundle.js; lewati kalau bundle-nya belum di-build ulang
+if (window.sth?.sisa_tagihan?.bungkus) {
+	erpnext.utils.map_current_doc = sth.sisa_tagihan.bungkus(erpnext.utils.map_current_doc);
+}

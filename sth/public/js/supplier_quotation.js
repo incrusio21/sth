@@ -95,7 +95,7 @@ frappe.ui.form.on("Supplier Quotation", {
         frappe.provide('frappe.refererence.__ref_tax')
         // Cache akun dipakai bersama PO/SQ sepanjang sesi browser; kalau dibuat untuk
         // company lain, buang supaya tidak memasang akun company yang salah.
-        const ref_lama = sth.ref_tax.reset_jika_beda_company(frm.doc.company)
+        const ref_lama = window.sth?.ref_tax?.reset_jika_beda_company(frm.doc.company) || {}
         if (Object.keys(frappe.refererence.__ref_tax).length === 0) {
             if (!frm.doc.company) {
                 return
@@ -120,7 +120,7 @@ frappe.ui.form.on("Supplier Quotation", {
                     frappe.refererence.__ref_tax[row.type] = row
                 }
 
-                sth.ref_tax.ganti_akun_company(frm, ref_lama)
+                window.sth?.ref_tax?.ganti_akun_company(frm, ref_lama)
 
                 // Referensinya baru ada sekarang, jadi angka yang sudah telanjur
                 // diketik sebelum ini belum sempat mendarat di tabel taxes.
