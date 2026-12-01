@@ -634,6 +634,7 @@ override_whitelisted_methods = {
 	"erpnext.stock.doctype.material_request.material_request.make_request_for_quotation": "sth.overrides.material_request.make_request_for_quotation",
 	"erpnext.assets.doctype.asset.asset.get_values_from_purchase_doc": "sth.overrides.asset.get_values_from_purchase_doc",
 	"frappe.model.mapper.map_docs": "sth.model.mapper.map_docs",
+	"frappe.model.mapper.make_mapped_doc": "sth.model.mapper.make_mapped_doc",
 	"hrms.overrides.employee_payment_entry.get_payment_entry_for_employee": "sth.overrides.employee_advance.get_payment_entry_for_employee",
 	"erpnext.selling.doctype.quotation.quotation.make_sales_order": "sth.overrides.quotation.make_sales_order",
 }
