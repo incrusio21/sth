@@ -11,6 +11,10 @@ from frappe.utils import flt
 class PertanggungjawabanPerjalananDinas(AccountsController):
 	def validate(self):
 		# self.set_missing_value()
+		# status selisih menentukan akun party (credit_to / debit_to) yang divalidasi di
+		# super().validate(), jadi dihitung lebih dulu, bukan baru di before_save
+		self.set_status_selisih()
+		self.validate_akun_selisih()
 		super().validate()
 		if self.sumber_pertanggungjawaban == "PDO":
 			self.validate_pdo()
@@ -69,8 +73,10 @@ class PertanggungjawabanPerjalananDinas(AccountsController):
 		if self.sumber_pertanggungjawaban == "PDO":
 			return
 
-		if self.status_selisih != "Tidak Ada Selisih":
-			self.make_gl_entries()
+		# biaya vs panjar tetap dijurnal walau tanpa selisih
+		gl_entries = self.get_gl_entries()
+		if gl_entries:
+			self.make_gl_entry(gl_entries)
 
 	def before_cancel(self):
 		if self.sumber_pertanggungjawaban == "PDO" and self.realisasi_payment_entry:
@@ -85,113 +91,130 @@ class PertanggungjawabanPerjalananDinas(AccountsController):
 		if self.sumber_pertanggungjawaban == "PDO":
 			return
 
-		if self.status_selisih != "Tidak Ada Selisih":
-			self.cancel_gl_entries()
+		# membalik GL yang ada, termasuk jurnal lama sebelum perbaikan; tanpa GL tidak ada efek
+		from erpnext.accounts.general_ledger import make_reverse_gl_entries
 
-	def make_gl_entries(doc, method=None):
+		make_reverse_gl_entries(voucher_type=self.doctype, voucher_no=self.name)
 
+	@property
+	def _party_account_field(self):
+		# Akun party mengikuti arah selisih: Kurang Bayar jadi hutang ke karyawan (credit_to,
+		# Payable), Lebih Bayar jadi piutang ke karyawan (debit_to, Receivable). Dipakai
+		# validate_credit_to_acc dan update_voucher_outstanding di AccountsController.
+		return "debit_to" if self.status_selisih == "Lebih Bayar" else "credit_to"
+
+	@_party_account_field.setter
+	def _party_account_field(self, value):
+		# __init__ AccountsController mengisi nilai default; arahnya ditentukan property di atas
+		pass
+
+	def validate_akun_selisih(self):
+		if self.sumber_pertanggungjawaban == "PDO" or self.status_selisih == "Tidak Ada Selisih":
+			return
+
+		if self.status_selisih == "Lebih Bayar" and not self.debit_to:
+			self.debit_to = frappe.get_cached_value("Company", self.company, "default_ppd_debit_account")
+		elif self.status_selisih == "Kurang Bayar" and not self.credit_to:
+			self.credit_to = frappe.get_cached_value("Company", self.company, "default_ppd_credit_account")
+
+		fieldname = self._party_account_field
+		if not self.get(fieldname):
+			frappe.throw(
+				_("{0} wajib diisi untuk selisih {1}. Isi di dokumen ini atau atur {2} di Company {3}.").format(
+					frappe.bold(self.meta.get_label(fieldname)),
+					self.status_selisih,
+					frappe.bold(
+						_("Default PPD Debit Account")
+						if fieldname == "debit_to"
+						else _("Default PPD Credit Account")
+					),
+					self.company,
+				),
+				title=_("Akun Selisih Belum Diatur"),
+			)
+
+	def get_gl_entries(self):
+		"""
+		Debit biaya sebesar Jumlah Verifikasi HRD per baris, kredit Panjar sebesar uang muka,
+		lalu selisihnya ke akun party karyawan:
+		- Kurang Bayar (biaya > uang muka): kredit credit_to (Payable)
+		- Lebih Bayar (biaya < uang muka): debit debit_to (Receivable)
+		"""
 		gl_entries = []
-		akun_debit = ""
-		total_debit = 0
-		for row in doc.costings:
-			expense_type_doc = frappe.get_doc("Expense Claim Type",row.expense_type)
-			for et_baris in expense_type_doc.accounts:
-				if et_baris.company == doc.company:
-					akun_debit = et_baris.default_account
+		cost_center = self.get("cost_center") or frappe.get_cached_value("Company", self.company, "cost_center")
+		party_account = self.get(self._party_account_field)
+		remarks = _("Pertanggungjawaban Perjalanan Dinas - {0}").format(self.name)
 
-			# --- DEBIT ---
+		for row in self.costings:
+			nilai = flt(row.jumlah_verifikasi_hrd, row.precision("jumlah_verifikasi_hrd"))
+			if not nilai:
+				continue
+
 			gl_entries.append(
-				frappe.get_doc({
-					"doctype": "GL Entry",
-					"posting_date": doc.posting_date,
-					"account": akun_debit,
-					"debit": row.sanctioned_amount,
-					"credit": 0.0,
-					"debit_in_account_currency": row.sanctioned_amount,
-					"credit_in_account_currency": 0.0,
-					"voucher_type": doc.doctype,
-					"voucher_no": doc.name,
-					"company": doc.company,
-					"remarks": f"Pertanggungjawaban Perjalanan Dinas - {row.expense_type} - {doc.name}",
-					"cost_center": frappe.get_doc("Company", doc.company).cost_center
-				})
+				self.get_gl_dict(
+					{
+						"account": get_akun_expense_type(row.expense_type, self.company),
+						"against": self.employee,
+						"debit": nilai,
+						"debit_in_account_currency": nilai,
+						"cost_center": cost_center,
+						"voucher_detail_no": row.name,
+						"remarks": _("Pertanggungjawaban Perjalanan Dinas - {0} - {1}").format(
+							row.expense_type, self.name
+						),
+					},
+					item=row,
+				)
 			)
 
-			total_debit += row.sanctioned_amount
-
-		uang_muka = 0
-		if doc.total_down_amount:
-			uang_muka = doc.total_down_amount
-
-			# --- CREDIT ---
+		uang_muka = flt(self.total_down_amount, self.precision("total_down_amount"))
+		if uang_muka:
 			gl_entries.append(
-				frappe.get_doc({
-					"doctype": "GL Entry",
-					"posting_date": doc.posting_date,
-					"account": doc.advance_account,
-					"debit": 0.0,
-					"credit": uang_muka,
-					"debit_in_account_currency": 0.0,
-					"credit_in_account_currency": uang_muka,
-					"voucher_type": doc.doctype,
-					"voucher_no": doc.name,
-					"company": doc.company,
-					"remarks": f"Pertanggungjawaban Perjalanan Dinas - {doc.name}",
-					"is_opening": "No",
-					"cost_center": frappe.get_doc("Company", doc.company).cost_center
-				})
+				self.get_gl_dict(
+					{
+						"account": self.advance_account,
+						"against": self.employee,
+						"credit": uang_muka,
+						"credit_in_account_currency": uang_muka,
+						"cost_center": cost_center,
+						"remarks": remarks,
+					},
+					item=self,
+				)
 			)
 
-		sisa = total_debit - uang_muka
-		# --- CREDIT ---
-		if sisa > 0:
+		selisih = flt(self.total_selisih, self.precision("total_selisih"))
+		if selisih:
+			debit_or_credit = "debit" if self.status_selisih == "Lebih Bayar" else "credit"
 			gl_entries.append(
-				frappe.get_doc({
-					"doctype": "GL Entry",
-					"posting_date": doc.posting_date,
-					"account": doc.credit_to,
-					"debit": 0.0,
-					"credit": sisa,
-					"debit_in_account_currency": 0.0,
-					"credit_in_account_currency": sisa,
-					"voucher_type": doc.doctype,
-					"voucher_no": doc.name,
-					"company": doc.company,
-					"remarks": f"Pertanggungjawaban Perjalanan Dinas - {doc.name}",
-					"is_opening": "No",
-					"cost_center": frappe.get_doc("Company", doc.company).cost_center,
-					"party_type": "Employee",
-					"party": doc.employee
-				})
+				self.get_gl_dict(
+					{
+						"account": party_account,
+						"against": self.advance_account,
+						debit_or_credit: selisih,
+						f"{debit_or_credit}_in_account_currency": selisih,
+						"cost_center": cost_center,
+						"party_type": "Employee",
+						"party": self.employee,
+						"against_voucher_type": self.doctype,
+						"against_voucher": self.name,
+						"remarks": remarks,
+					},
+					item=self,
+				)
 			)
 
-		# Simpan semua GL Entry
-		for gl in gl_entries:
-			gl.flags.ignore_permissions = True
-			gl.insert()
-
-		frappe.msgprint(_("GL Entry berhasil dibuat."), indicator="green", alert=True)
-
-	def cancel_gl_entries(doc, method=None):
-		"""
-		Batalkan (reverse) GL Entry saat dokumen di-cancel.
-		"""
-		frappe.db.sql(
-			"""
-			UPDATE `tabGL Entry`
-			SET is_cancelled = 1
-			WHERE voucher_type = %s
-			  AND voucher_no   = %s
-			  AND is_cancelled = 0
-			""",
-			(doc.doctype, doc.name),
-		)
-		frappe.msgprint(_("GL Entry berhasil dibatalkan."), indicator="orange", alert=True)
+		return gl_entries
 
 	def before_save(self):
 		self.set_status_selisih()
 	
 	def set_status_selisih(self):
+		# total dihitung ulang di server supaya jurnal selalu balance dengan baris costings,
+		# sama seperti calculate_realisasi_and_disetujui di JS
+		self.total_claimed_amount = sum(flt(d.sanctioned_amount) for d in self.costings)
+		self.total_sanctioned_amount = sum(flt(d.jumlah_verifikasi_hrd) for d in self.costings)
+
 		if self.sumber_pertanggungjawaban == "PDO":
 			# Tidak ada uang muka: seluruh realisasi jadi potongan saat Realisasi PDO
 			self.total_down_amount = 0
@@ -302,6 +325,22 @@ class PertanggungjawabanPerjalananDinas(AccountsController):
 		self.department_name = department.get("department_name")
 		self.company = employee.get("company")
   
+def get_akun_expense_type(expense_type, company):
+	akun = frappe.db.get_value(
+		"Expense Claim Account",
+		{"parenttype": "Expense Claim Type", "parent": expense_type, "company": company},
+		"default_account",
+	)
+	if not akun:
+		frappe.throw(
+			_("Default Account untuk Expense Claim Type {0} di Company {1} belum diatur.").format(
+				frappe.bold(expense_type), company
+			)
+		)
+
+	return akun
+
+
 @frappe.whitelist()
 def make_payment_entry(source_name, target_doc=None):
 	def post_process(source, target):
@@ -309,9 +348,15 @@ def make_payment_entry(source_name, target_doc=None):
 		company = frappe.db.get_value("Company", source.company, "*")
 
 		if source.status_selisih == "Lebih Bayar":
+			# karyawan mengembalikan kelebihan uang muka: piutang (debit_to) dilunasi, akun
+			# bank penerima (paid_to) dipilih user
 			target.payment_type = "Receive"
+			target.paid_from = source.debit_to
+			target.paid_to = None
 		elif source.status_selisih == "Kurang Bayar":
 			target.payment_type = "Pay"
+			target.paid_from = source.salary_account
+			target.paid_to = source.credit_to
 	
 		target.party_type = "Employee"
 		target.party = employee.name
@@ -339,10 +384,8 @@ def make_payment_entry(source_name, target_doc=None):
 		{
 			"Pertanggungjawaban Perjalanan Dinas": {
 				"doctype": "Payment Entry",
-				"field_map": {
-					"salary_account": "paid_from",
-					"credit_to": "paid_to",
-				}
+				# paid_from / paid_to diisi di post_process sesuai arah selisih
+				"field_no_map": ["credit_to", "debit_to", "salary_account"],
 			}
 		},
 		target_doc,

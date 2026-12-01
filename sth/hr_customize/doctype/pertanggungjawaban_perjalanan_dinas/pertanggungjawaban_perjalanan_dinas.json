@@ -50,6 +50,7 @@
   "salary_account",
   "advance_account",
   "credit_to",
+  "debit_to",
   "section_break_jzah",
   "payment_voucher",
   "realisasi_payment_entry"
@@ -254,6 +255,13 @@
    "options": "Account"
   },
   {
+   "fieldname": "debit_to",
+   "fieldtype": "Link",
+   "label": "Debit To",
+   "options": "Account",
+   "mandatory_depends_on": "eval:doc.sumber_pertanggungjawaban != \"PDO\" && doc.status_selisih == \"Lebih Bayar\""
+  },
+  {
    "collapsible": 1,
    "fieldname": "accounting_dimensions_section",
    "fieldtype": "Section Break",
@@ -345,7 +353,7 @@
  "index_web_pages_for_search": 1,
  "is_submittable": 1,
  "links": [],
- "modified": "2026-11-24 15:04:54.199611",
+ "modified": "2026-12-01 12:00:00.000000",
  "modified_by": "Administrator",
  "module": "HR Customize",
  "name": "Pertanggungjawaban Perjalanan Dinas",
