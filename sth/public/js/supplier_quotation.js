@@ -93,14 +93,23 @@ frappe.ui.form.on("Supplier Quotation", {
 
     get_tax_template(frm) {
         frappe.provide('frappe.refererence.__ref_tax')
+        // Cache akun dipakai bersama PO/SQ sepanjang sesi browser; kalau dibuat untuk
+        // company lain, buang supaya tidak memasang akun company yang salah.
+        const ref_lama = sth.ref_tax.reset_jika_beda_company(frm.doc.company)
         if (Object.keys(frappe.refererence.__ref_tax).length === 0) {
             if (!frm.doc.company) {
                 return
             }
 
-            frappe.xcall("sth.custom.supplier_quotation.get_taxes_template", { "company": frm.doc.company }).then((res) => {
+            const company = frm.doc.company
+            frappe.xcall("sth.custom.supplier_quotation.get_taxes_template", { "company": company }).then((res) => {
+                // jawaban untuk company yang sudah diganti lagi: abaikan
+                if (company !== frm.doc.company) return
+                frappe.refererence.__ref_tax = {}
+                frappe.refererence.__ref_tax_company = company
+                const ada_baris = (frm.doc.taxes || []).length > 0
                 for (const row of res) {
-                    if (frm.is_new()) {
+                    if (frm.is_new() && !ada_baris) {
                         let taxes = frm.add_child('taxes')
                         taxes.account_head = row.account
                         taxes.add_deduct_tax = "Add"
@@ -110,6 +119,8 @@ frappe.ui.form.on("Supplier Quotation", {
 
                     frappe.refererence.__ref_tax[row.type] = row
                 }
+
+                sth.ref_tax.ganti_akun_company(frm, ref_lama)
 
                 // Referensinya baru ada sekarang, jadi angka yang sudah telanjur
                 // diketik sebelum ini belum sempat mendarat di tabel taxes.

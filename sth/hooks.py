@@ -468,6 +468,7 @@ doc_events = {
 		"on_trash": "sth.legal.custom.project.Project",
 	},
 	"Purchase Order": {
+		"before_validate": "sth.custom.supplier_quotation.samakan_akun_taxes_company",
 		"before_save": [
 			"sth.buying_sth.custom.purchase_order.set_accept_day",
 			"sth.buying_sth.custom.purchase_order.set_default_waktu_penyerahan",
@@ -523,6 +524,7 @@ doc_events = {
 	},
 	"Supplier Quotation": {
 		# "before_submit": "sth.custom.supplier_quotation.update_status_rfq",
+		"before_validate": "sth.custom.supplier_quotation.samakan_akun_taxes_company",
 		"validate": "sth.custom.supplier_quotation.validate_duplicate_supplier",
 		"on_submit": ["sth.custom.supplier_quotation.create_po_draft","sth.custom.material_request.calculate_percent_quoted"]
 	},
