@@ -35,18 +35,41 @@ frappe.query_reports["Laporan Gaji Traksi"] = {
 			"fieldtype": "Link",
 			"options": "Alat Berat Dan Kendaraan",
 			"default": ""
-		}
+		},
+		{
+			fieldname: "company",
+			label: __("Company"),
+			fieldtype: "Link",
+			options: "Company",
+			default: frappe.defaults.get_default("company"),
+		},
+		{
+			fieldname: "unit",
+			label: __("Unit"),
+			fieldtype: "Link",
+			options: "Unit",
+			get_query: function () {
+				let company = frappe.query_report.get_filter_value("company");
+
+				return {
+					filters: {
+						company: company,
+						mill: 1,
+					},
+				};
+			},
+		},
 	],
-	
-	"formatter": function(value, row, column, data, default_formatter) {
+
+	"formatter": function (value, row, column, data, default_formatter) {
 		value = default_formatter(value, row, column, data);
-		
+
 		if (data && data.kegiatan && data.kegiatan.includes("Total")) {
 			if (column.fieldname === "upah" || column.fieldname === "premi" || column.fieldname === "total_rp") {
 				value = value.bold();
 			}
 		}
-		
+
 		return value;
 	}
 };

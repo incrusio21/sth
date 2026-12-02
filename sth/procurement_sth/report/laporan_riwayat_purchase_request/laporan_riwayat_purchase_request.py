@@ -86,6 +86,76 @@ def get_columns(filters):
 			"fieldtype": "Data",
 			"fieldname": "status_sq",
 		},
+		{
+			"label": _("No. DPH"),
+			"fieldtype": "Data",
+			"fieldname": "no_sq",
+		},
+		{
+			"label": _("Tanggal DPH"),
+			"fieldtype": "Date",
+			"fieldname": "tanggal_sq",
+		},
+		{
+			"label": _("Purchaser"),
+			"fieldtype": "Data",
+			"fieldname": "purchaser_sq",
+		},
+		{
+			"label": _("Outstanding DPH"),
+			"fieldtype": "Data",
+			"fieldname": "otsd_sq",
+		},
+		{
+			"label": _("No. PO/SO"),
+			"fieldtype": "Data",
+			"fieldname": "no_po_so",
+		},
+		{
+			"label": _("Tanggal PO/SO"),
+			"fieldtype": "Date",
+			"fieldname": "tanggal_po_so",
+		},
+		{
+			"label": _("Jumlah PO/SO"),
+			"fieldtype": "Data",
+			"fieldname": "jumlah_po_so",
+		},
+		{
+			"label": _("Status PO/SO"),
+			"fieldtype": "Data",
+			"fieldname": "status_po_so",
+		},
+		{
+			"label": _("Outstanding PO/SO"),
+			"fieldtype": "Data",
+			"fieldname": "otsd_po_so",
+		},
+		{
+			"label": _("No. BPAP"),
+			"fieldtype": "Data",
+			"fieldname": "no_pr",
+		},
+		{
+			"label": _("Tanggal Gudang"),
+			"fieldtype": "Date",
+			"fieldname": "tanggal_pr",
+		},
+		{
+			"label": _("Jumlah Diterima"),
+			"fieldtype": "Data",
+			"fieldname": "jumlah_diterima_pr",
+		},
+		{
+			"label": _("Jumlah Belum Diterima"),
+			"fieldtype": "Data",
+			"fieldname": "jumlah_belum_diterima_pr",
+		},
+		{
+			"label": _("Outstanding Gudang"),
+			"fieldtype": "Data",
+			"fieldname": "otsd_pr",
+		},
 	]
 
 	return columns
