@@ -56,6 +56,7 @@ doctype_js = {
 	"Item Group": "public/js/item_group.js",
 	"Item Price": "public/js/item_price.js",
 	"Loan": "hr_customize/custom/loan.js",
+	"Loan Product": "hr_customize/custom/loan_product.js",
 	"Leave Application": "public/js/leave_application.js",
 	"Material Request": "public/js/material_request.js",
 	"Payroll Entry": ["hr_customize/custom/payroll_entry.js", "public/js/pembayaran_payroll.js"],

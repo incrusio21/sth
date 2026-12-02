@@ -25,7 +25,9 @@
   "column_break_rioy",
   "monthly_subsidy_component",
   "laporan_gaji_kebun_section",
-  "table_laporan_gaji_kebun_column"
+  "table_laporan_gaji_kebun_column",
+  "tab_2_tab",
+  "loan_details"
  ],
  "fields": [
   {
@@ -143,13 +145,24 @@
    "fieldtype": "Table",
    "label": "Table Laporan Gaji Kebun Column",
    "options": "Laporan Gaji Kebun Table Column"
+  },
+  {
+   "fieldname": "tab_2_tab",
+   "fieldtype": "Tab Break",
+   "label": "Loan"
+  },
+  {
+   "fieldname": "loan_details",
+   "fieldtype": "Table",
+   "label": "Loan Details",
+   "options": "Loan Account Details"
   }
  ],
  "grid_page_length": 50,
  "index_web_pages_for_search": 1,
  "issingle": 1,
  "links": [],
- "modified": "2026-10-05 11:16:34.060394",
+ "modified": "2026-12-02 11:12:54.807628",
  "modified_by": "Administrator",
  "module": "HR Customize",
  "name": "Bonus and Allowance Settings",

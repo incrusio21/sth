@@ -4,7 +4,7 @@
 import frappe
 from frappe.desk.reportview import get_filters_cond, get_match_cond
 from frappe.permissions import has_permission
-from frappe.utils import flt, format_date, get_datetime, get_last_day, getdate
+from frappe.utils import add_days, flt, format_date, get_datetime, get_last_day, getdate
 from erpnext.controllers.queries import get_fields, has_ignored_field
 from frappe.model.document import Document
 
@@ -120,7 +120,8 @@ class LemburList(Document):
 			# 	attendance = frappe.db.get_value("Attendance", { "employee" : self.kode_karyawan, 'attendance_date' : row.tanggal }, 'out_time')
 			#  	row.overtime_to = get_time(out)
 			# else:
-			attendance = get_datetime("{} {}".format(row.overtime_date, row.overtime_to))
+			end_date = add_days(row.overtime_date, 1) if row.overtime_to < row.overtime_from else row.overtime_date
+			attendance = get_datetime("{} {}".format(end_date, row.overtime_to))
 
 			if not attendance:
 				frappe.throw('Employee did not check out on {}'.format(format_date(row.overtime_date, "dd-mm-yyyy")))
