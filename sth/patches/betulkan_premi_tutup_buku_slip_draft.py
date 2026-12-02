@@ -1,5 +1,5 @@
 import frappe
-from frappe.utils import cint, flt, getdate
+from frappe.utils import cint, flt
 
 from sth.hr_customize import get_premi_attendance_settings
 
@@ -41,14 +41,17 @@ def slip_terdampak():
 	slips = frappe.get_all(
 		"Salary Slip",
 		filters={"docstatus": 0},
-		fields=["name", "company", "designation", "end_date", "actual_end_date"],
+		fields=["name", "company", "designation"],
 		order_by="start_date, name",
 	)
 
 	hasil = []
 	for s in slips:
-		# set_addons_premi hanya jalan kalau slip sampai akhir periode
-		if not s.designation or getdate(s.end_date) != getdate(s.actual_end_date):
+		# actual_end_date bukan kolom DB (dihitung saat validate), jadi slip yang
+		# berhenti di tengah periode ikut terpilih. Tidak apa: di slip itu
+		# set_addons_premi tidak menambah premi, baris yang dibuang dibangun
+		# ulang dari Employee Payment Log saja.
+		if not s.designation:
 			continue
 
 		designation = frappe.get_cached_doc("Designation", s.designation)
