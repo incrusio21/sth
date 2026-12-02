@@ -269,6 +269,10 @@ period_closing_doctypes = [
 ]
 
 doc_events = {
+	# PPh21 TER, dulu dari app pph21_addons
+	"Salary Slip": {
+		"validate": "sth.hr_customize.pph21.calculate_tax",
+	},
 	# untuk kriteria upload
 	"*": {
 		"after_insert": "sth.custom.api.approve_api",

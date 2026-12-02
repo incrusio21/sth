@@ -138,3 +138,8 @@ sth.patches.repost_jurnal_ppd
 # punya baris premi untuk dua company (KR04). Jalankan sesudah perbaikan
 # set_addons_premi masuk dan server di-restart. Default-nya uji coba; tulis
 # dengan --kwargs "{'terapkan': 1}".
+# rapikan_baris_pph21_ter_slip_draft juga tidak didaftarkan: menyimpan ulang
+# Salary Slip draft yang baris PPh21 TER-nya dobel (sisa pph21_addons sesudah
+# komponen di-rename jadi 'PPH21 TER GROSS UP'). Jalankan sesudah pph21_addons
+# dilepas dan sth di-migrate. Default-nya uji coba; tulis dengan
+# --kwargs "{'terapkan': 1}".
