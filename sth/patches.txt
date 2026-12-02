@@ -133,3 +133,8 @@ sth.patches.repost_jurnal_ppd
 # isi_janjang_brondolan_timbangan juga tidak didaftarkan: mengisi jumlah janjang &
 # brondolan Timbangan TBS Internal lama dari data sebelumnya/SPB/pos, lalu menyamakan Sortasi-nya.
 # Jalankan sesudah migrate. Default-nya uji coba; tulis dengan --kwargs "{'terapkan': 1}".
+# betulkan_premi_tutup_buku_slip_draft juga tidak didaftarkan: menyimpan ulang
+# Salary Slip draft yang Premi Tutup Buku/Kehadirannya dobel karena Designation
+# punya baris premi untuk dua company (KR04). Jalankan sesudah perbaikan
+# set_addons_premi masuk dan server di-restart. Default-nya uji coba; tulis
+# dengan --kwargs "{'terapkan': 1}".

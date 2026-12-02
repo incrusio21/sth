@@ -1322,9 +1322,18 @@ class SalarySlip(SalarySlip):
 
 		designation = frappe.get_cached_doc("Designation", self.designation)
 
-		for premi in designation.premi:
-			if premi.company == self.company and premi.premi_type not in ("Tutup Buku"):
-				continue
+		# hanya baris Tutup Buku milik company slip; baris tanpa company jadi
+		# cadangan kalau company slip tidak punya baris sendiri. Sebelumnya
+		# baris company lain ikut dijumlahkan, termasuk premi Hari Biasa.
+		list_premi = [
+			p for p in designation.premi
+			if p.premi_type == "Tutup Buku" and p.company == self.company
+		] or [
+			p for p in designation.premi
+			if p.premi_type == "Tutup Buku" and not p.company
+		]
+
+		for premi in list_premi:
 			salary_component = premi.salary_component \
 				or get_premi_attendance_settings(premi.premi_type) \
 				or designation.salary_component
