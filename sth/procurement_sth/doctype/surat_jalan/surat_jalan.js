@@ -283,10 +283,12 @@ frappe.ui.form.on("Surat Jalan", {
             console.log(res);
         });
 
-        setTimeout(() => {
-            // console.log(d.dialog);
-            d.dialog.set_value("allow_child_item_selection", 1)
-        }, 500);
+        // map_current_doc bisa mengembalikan Promise (filter sisa, override/sisa_tagihan.js)
+        Promise.resolve(d).then((d) => {
+            setTimeout(() => {
+                d?.dialog?.set_value("allow_child_item_selection", 1)
+            }, 500);
+        });
     },
 
     open_dialog_permintaan_pengeluaran(frm) {
@@ -310,8 +312,11 @@ frappe.ui.form.on("Surat Jalan", {
         }, (res) => {
             console.log(res);
         });
-        setTimeout(() => {
-            d.dialog.set_value("allow_child_item_selection", 1)
-        }, 500);
+        // map_current_doc bisa mengembalikan Promise (filter sisa, override/sisa_tagihan.js)
+        Promise.resolve(d).then((d) => {
+            setTimeout(() => {
+                d?.dialog?.set_value("allow_child_item_selection", 1)
+            }, 500);
+        });
     }
 });

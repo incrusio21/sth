@@ -15,7 +15,9 @@
   "jumlah_saat_ini",
   "jumlah",
   "satuan",
-  "jenis"
+  "jenis",
+  "po_detail",
+  "ppb_detail"
  ],
  "fields": [
   {
@@ -89,13 +91,29 @@
    "in_list_view": 1,
    "label": "Jumlah Saat Ini",
    "read_only": 1
+  },
+  {
+   "fieldname": "po_detail",
+   "fieldtype": "Data",
+   "hidden": 1,
+   "label": "Ref Baris Purchase Order",
+   "read_only": 1,
+   "search_index": 1
+  },
+  {
+   "fieldname": "ppb_detail",
+   "fieldtype": "Data",
+   "hidden": 1,
+   "label": "Ref Baris Permintaan Pengeluaran Barang",
+   "read_only": 1,
+   "search_index": 1
   }
  ],
  "grid_page_length": 50,
  "index_web_pages_for_search": 1,
  "istable": 1,
  "links": [],
- "modified": "2026-07-21 10:35:19.074676",
+ "modified": "2026-12-01 16:00:00.000000",
  "modified_by": "Administrator",
  "module": "Procurement STH",
  "name": "Surat Jalan Item",

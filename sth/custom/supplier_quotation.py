@@ -164,6 +164,60 @@ def get_taxes_template(company):
     data = frappe.db.get_all("Procurement Settings Account",{"company": company},["company","account","type"])
     return data
 
+
+def samakan_akun_taxes_company(doc, method=None):
+    """before_validate Supplier Quotation / Purchase Order: baris taxes yang akunnya
+    milik company lain dipindah ke akun bertipe sama (Procurement Settings Account)
+    milik company dokumen.
+
+    Akun itu dipasang dari cache browser yang dulu tidak dibedakan per company,
+    sehingga dokumen company B bisa membawa akun company A dan gagal disimpan."""
+    if not doc.company:
+        return
+
+    for row in doc.get("taxes") or []:
+        if not row.account_head:
+            continue
+        company_akun = frappe.get_cached_value("Account", row.account_head, "company")
+        if not company_akun or company_akun == doc.company:
+            continue
+
+        tipe = frappe.db.get_value(
+            "Procurement Settings Account", {"account": row.account_head, "company": company_akun}, "type"
+        )
+        if not tipe:
+            continue
+        akun_baru = frappe.db.get_value(
+            "Procurement Settings Account", {"company": doc.company, "type": tipe}, "account"
+        )
+        if akun_baru:
+            row.account_head = akun_baru
+
+    samakan_cost_center_company(doc)
+
+
+def samakan_cost_center_company(doc):
+    """Cost center baris items/taxes milik company lain dipindah ke cost center bernama
+    sama milik company dokumen; kalau tidak ada, dikosongkan karena kolom ini tidak wajib.
+
+    Default cost_center Purchase Taxes and Charges adalah ":Company", yaitu cost center
+    company default (PT. TRIMITRA LESTARI -> UMUM - TML), bukan company dokumen. Baris
+    pajak yang dipasang JS sebelum company diganti ikut membawanya dan pilihan dropdown
+    yang sudah terfilter tidak menolongnya."""
+    abbr = frappe.get_cached_value("Company", doc.company, "abbr")
+    for row in (doc.get("items") or []) + (doc.get("taxes") or []):
+        if not row.get("cost_center"):
+            continue
+        cc = frappe.get_cached_value("Cost Center", row.cost_center, ["company", "cost_center_name"], as_dict=True)
+        if not cc or cc.company == doc.company:
+            continue
+
+        pengganti = f"{cc.cost_center_name} - {abbr}"
+        if frappe.db.exists("Cost Center", {"name": pengganti, "company": doc.company, "is_group": 0}):
+            row.cost_center = pengganti
+        else:
+            row.cost_center = None
+
 @frappe.whitelist()
 def get_account_tax_rate(name,company,tipe="Masukan"):
     return frappe.db.get_value("Tax Rate Account",{"parent":name,"company": company,"tipe":tipe},["account"])

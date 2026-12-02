@@ -237,9 +237,12 @@ def get_stock_item(item_code,warehouse):
 @frappe.whitelist()
 def map_from_po(source_name, target_doc=None, args=None):
 
+    args = frappe.parse_json(args) if isinstance(args, str) else (args or {})
+
     def select_item(d):
         filtered_items = args.get("filtered_children",[])
-        return d.name in filtered_items
+        # tanpa pilihan baris (mis. tombol Create) = ambil semua baris PO
+        return (not filtered_items) or d.name in filtered_items
 
     def postprocess(source,target):
         
@@ -264,7 +267,9 @@ def map_from_po(source_name, target_doc=None, args=None):
                     ["item_name", "nama_barang"],
                     ["qty", "jumlah"],
                     ["uom", "satuan"],
-                    ["material_request","no_purchase_request"]
+                    ["material_request","no_purchase_request"],
+                    # referensi baris untuk menghitung sisa yang belum dikirim
+                    ["name", "po_detail"],
                 ],
                 "condition": select_item,
                 "postprocess": update_item
@@ -326,6 +331,8 @@ def map_from_ppb(source_name, target_doc=None, args=None):
                     "jumlah": "jumlah",
                     "satuan": "satuan",
                     "jumlah_saat_ini": "jumlah_saat_ini",
+                    # referensi baris untuk menghitung sisa yang belum dikirim
+                    "name": "ppb_detail",
                 },
                 "condition": select_item,
                 "postprocess": update_item,
