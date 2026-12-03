@@ -4,46 +4,44 @@
 frappe.query_reports["Laporan Riwayat Purchase Request"] = {
 	"filters": [
 		{
-			fieldname: "company",
-			label: __("Perusahaan"),
-			fieldtype: "Link",
-			options: "Company"
-		},
-		{
-			fieldname: "unit",
-			label: __("Unit"),
-			fieldtype: "Link",
-			options: "Unit",
-			get_query: () => {
-				let company = frappe.query_report.get_filter_value("company");
-				return {
-					filters: {
-						...(company && { company }),
-					},
-				};
-			},
-		},
-		{
-			fieldname: "document_no",
-			label: __("No Dokument"),
+			fieldname: "no_pr_sr",
+			label: __("No. PR / SR"),
 			fieldtype: "Link",
 			options: "Material Request"
 		},
 		{
-			fieldname: "purchase_order",
-			label: __("Purchase Order"),
+			fieldname: "status_po",
+			label: __("Status PO"),
+			fieldtype: "Select",
+			options: [
+				"",
+				"Draft",
+				"On Hold",
+				"To Receive and Bill",
+				"To Bill",
+				"To Receive",
+				"Completed",
+				"Cancelled",
+				"Closed",
+				"Delivered",
+			]
+		},
+		{
+			fieldname: "status_bayar_pe",
+			label: __("Status Bayar"),
+			fieldtype: "Select",
+			options: [
+				"",
+				"Draft",
+				"Submitted",
+				"Cancelled",
+			]
+		},
+		{
+			fieldname: "company",
+			label: __("Perusahaan"),
 			fieldtype: "Link",
-			options: "Purchase Order"
-		},
-		{
-			fieldname: "from_date",
-			label: __("From Date"),
-			fieldtype: "Date",
-		},
-		{
-			fieldname: "to_date",
-			label: __("To Date"),
-			fieldtype: "Date",
+			options: "Company"
 		},
 		{
 			fieldname: "item_code",
@@ -52,9 +50,25 @@ frappe.query_reports["Laporan Riwayat Purchase Request"] = {
 			options: "Item"
 		},
 		{
-			fieldname: "status",
-			label: __("Status"),
-			fieldtype: "Data",
+			fieldname: "supplier",
+			label: __("Supplier"),
+			fieldtype: "Link",
+			options: "Supplier"
+		},
+		{
+			fieldname: "close_po_sr",
+			label: __("Close PO/SR"),
+			fieldtype: "Check",
+		},
+		{
+			fieldname: "close_pr_sr",
+			label: __("Close PR/SR"),
+			fieldtype: "Check",
+		},
+		{
+			fieldname: "retur",
+			label: __("Retur"),
+			fieldtype: "Check",
 		},
 	]
 };
