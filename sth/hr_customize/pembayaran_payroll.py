@@ -11,7 +11,9 @@ itu, tapi penerimanya berbeda-beda, jadi dipecah per tipe:
   ikut di sini dengan sub tipe nama Salary Component-nya.
 - BPJS: porsi karyawan dan perusahaan dari Daftar BPJS, sub tipenya BPJS TK
   atau BPJS KES. Porsi perusahaan ditagih lewat baris potongan pasangannya;
-  slip lama tanpa pasangan cuma menagih porsi karyawan.
+  slip lama tanpa pasangan cuma menagih porsi karyawan. Sejak 3 Des 2026
+  hanya ditampilkan: pembayarannya lewat Payment Entry bertipe Daftar BPJS
+  (sth.hr_customize.pembayaran_bpjs).
 
 Potongan dibaca lewat rincian_komponen, penyaring yang sama dengan accrual,
 jadi jumlah tiap akun di sini persis yang dikredit accrual. Baris yang akunnya
@@ -196,6 +198,11 @@ def get_tagihan(payroll_entry, kecuali=None):
 		row.belum_diakrual = int(kredit.get(row.account, 0) < total_per_akun[row.account] - TOLERANSI)
 		row.dibayar = flt(dibayar.pop(k, 0), 2)
 		row.sisa = 0 if row.belum_diakrual else flt(row.tagihan - row.dibayar, 2)
+		# BPJS dibayar dari Daftar BPJS (sth.hr_customize.pembayaran_bpjs), di
+		# sini cuma ditampilkan supaya tidak terbayar dua kali.
+		if row.tipe == TIPE_BPJS:
+			row.lewat_daftar_bpjs = 1
+			row.sisa = 0
 		hasil.append(row)
 
 	# Pembayaran yang kuncinya tidak lagi ada di tagihan tetap ditampilkan,
@@ -398,6 +405,12 @@ def validate_pembayaran_payroll(pe):
 		if not t or not t.tagihan:
 			frappe.throw(_("{0}: tidak ada di tagihan Payroll Entry {1}").format(label, payroll_entry.name))
 
+		if t.tipe == TIPE_BPJS:
+			frappe.throw(_(
+				"{0}: BPJS dibayar dari Daftar BPJS. Buat Payment Entry dengan Tipe Transfer "
+				"Daftar BPJS, lalu hapus baris ini."
+			).format(label))
+
 		if t.belum_diakrual:
 			frappe.throw(_(
 				"{0}: akun {1} tidak dikredit GL Payroll Entry {2}, jadi belum ada "
@@ -447,7 +460,7 @@ def tujuan_transfer(pe):
 
 	Kosong kalau tidak ada; rekening unit payroll yang dipakai.
 	"""
-	if pe.get("tipe_transfer") != "Payroll Entry":
+	if pe.get("tipe_transfer") not in ("Payroll Entry", "Daftar BPJS"):
 		return "", ""
 
 	bank, rekening = {}, {}

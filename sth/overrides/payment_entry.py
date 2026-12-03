@@ -15,6 +15,7 @@ from hrms.overrides.employee_payment_entry import (
 from sth.controllers.accounts_controller import update_voucher_outstanding
 from sth.hr_customize import get_payment_settings
 from sth.hr_customize.pembayaran_payroll import gl_pembayaran_payroll, validate_pembayaran_payroll
+from sth.hr_customize.pembayaran_bpjs import validate_pembayaran_daftar_bpjs
 
 from erpnext.accounts.utils import (
 	cancel_exchange_gain_loss_journal,
@@ -151,6 +152,7 @@ class PaymentEntry(EmployeePaymentEntry):
 		self.validate_paid_amount_with_outstanding()
 		self.validate_pengembalian_uang_muka_po()
 		validate_pembayaran_payroll(self)
+		validate_pembayaran_daftar_bpjs(self)
 		self.hitung_ulang_taxes()
 
 	def tolak_reference_pdo(self):
@@ -1164,7 +1166,8 @@ class PaymentEntry(EmployeePaymentEntry):
 					)
 				)
 
-			if self.tipe_transfer == "Payroll Entry" and self.get("rincian_payroll"):
+			# Daftar BPJS memakai tabel rincian yang sama, lihat sth.hr_customize.pembayaran_bpjs
+			if self.tipe_transfer in ("Payroll Entry", "Daftar BPJS") and self.get("rincian_payroll"):
 				for args in gl_pembayaran_payroll(self):
 					gl_entries.append(self.get_gl_dict(args, item=self))
 

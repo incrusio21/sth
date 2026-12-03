@@ -680,6 +680,47 @@ frappe.ui.form.on("Payment Entry", {
 	},
 });
 
+// Pembayaran BPJS dari Daftar BPJS: rincian memakai tabel yang sama dengan
+// pembayaran Payroll Entry, isinya dari sth.hr_customize.pembayaran_bpjs.
+frappe.ui.form.on("Payment Entry", {
+	setup(frm) {
+		frm.set_query("no_daftar_bpjs", () => ({
+			filters: Object.assign({ docstatus: 1 }, frm.doc.company ? { pt: frm.doc.company } : {}),
+		}));
+	},
+
+	no_daftar_bpjs(frm) {
+		if (frm.doc.tipe_transfer !== "Daftar BPJS") return;
+		if (!frm.doc.no_daftar_bpjs) {
+			frm.clear_table("rincian_payroll");
+			frm.refresh_field("rincian_payroll");
+			sth.pembayaran_payroll.hitung_total(frm);
+			return;
+		}
+		sth.pembayaran_payroll.isi_daftar_bpjs(frm);
+	},
+
+	refresh(frm) {
+		if (frm.doc.tipe_transfer !== "Daftar BPJS") return;
+
+		// Baris hanya lahir dari Daftar BPJS, supaya akunnya pasti cocok.
+		frm.set_df_property("rincian_payroll", "cannot_add_rows", true);
+
+		if (frm.doc.docstatus === 0 && frm.doc.no_daftar_bpjs) {
+			frm.add_custom_button(__("Ambil Ulang Tagihan BPJS"), () => {
+				sth.pembayaran_payroll.isi_daftar_bpjs(frm);
+			}, __("BPJS"));
+		}
+
+		// Dokumen baru dari tombol di Daftar BPJS datang tanpa rincian.
+		if (frm.is_new() && frm.doc.no_daftar_bpjs && !(frm.doc.rincian_payroll || []).length
+			&& !frm.__tagihan_bpjs_ditawarkan) {
+			frm.__tagihan_bpjs_ditawarkan = true;
+			sth.pembayaran_payroll.isi_daftar_bpjs(frm);
+		}
+	},
+});
+
 frappe.ui.form.on("Payment Entry Payroll", {
 	amount(frm) {
 		sth.pembayaran_payroll.hitung_total(frm);
@@ -1768,6 +1809,7 @@ function apply_account(frm, account) {
 
     const is_paid_from_transfer = [
         "Payroll Entry",
+        "Daftar BPJS",
         "Realisasi PDO",
         "PDO",
         "Dividen Sent",

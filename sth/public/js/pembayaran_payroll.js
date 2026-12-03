@@ -71,7 +71,9 @@ $.extend(sth.pembayaran_payroll, {
 			tipe_sebelum = d.tipe;
 
 			let status = "";
-			if (d.belum_diakrual) {
+			if (d.lewat_daftar_bpjs) {
+				status = `<span class="indicator-pill blue" title="${__("Dibayar lewat Payment Entry Tipe Transfer Daftar BPJS")}">${__("Lewat Daftar BPJS")}</span>`;
+			} else if (d.belum_diakrual) {
 				status = `<span class="indicator-pill orange" title="${__("Akun ini tidak dikredit GL Payroll Entry (accrual cara lama)")}">${__("Belum diaccrual")}</span>`;
 			} else if (flt(d.sisa) < 0) {
 				status = `<span class="indicator-pill red">${__("Lebih bayar")}</span>`;
@@ -212,6 +214,66 @@ $.extend(sth.pembayaran_payroll, {
 		});
 	},
 
+	// Payment Entry Tipe Transfer Daftar BPJS: rincian diisi dengan sisa tiap
+	// akun hutang BPJS Daftar BPJS itu (sth.hr_customize.pembayaran_bpjs).
+	async isi_daftar_bpjs(frm) {
+		const me = this;
+		if (!frm.doc.no_daftar_bpjs) return;
+
+		const r = await frappe.call({
+			method: "sth.hr_customize.pembayaran_bpjs.get_tagihan_daftar_bpjs",
+			args: { daftar_bpjs: frm.doc.no_daftar_bpjs, payment_entry: frm.is_new() ? null : frm.doc.name },
+			freeze: true,
+			freeze_message: __("Menghitung tagihan Daftar BPJS..."),
+		});
+		const data = r.message;
+		if (!data) return;
+
+		if ((data.pembayaran_lama || []).length) {
+			frappe.msgprint({
+				title: __("Sudah Pernah Dibayar"),
+				indicator: "orange",
+				message: __("Daftar BPJS {0} sudah dibayar lewat {1}.", [
+					frm.doc.no_daftar_bpjs,
+					data.pembayaran_lama.map((d) => me.tautan("Payment Entry", d)).join(", "),
+				]),
+			});
+		}
+
+		if (frm.doc.company !== data.company) await frm.set_value("company", data.company);
+		if (data.unit && frm.doc.unit !== data.unit) {
+			// handler unit mengisi Bank Account dan paid_from-nya
+			await frm.set_value("unit", data.unit);
+		}
+
+		const bersisa = (data.tagihan || []).filter((t) => flt(t.sisa) > 0);
+		frm.clear_table("rincian_payroll");
+		bersisa.forEach((t) => {
+			frm.add_child("rincian_payroll", {
+				tipe: t.tipe,
+				sub_tipe: t.sub_tipe,
+				account: t.account,
+				party_type: t.party_type,
+				party: t.party,
+				npp: t.npp,
+				bank: t.bank,
+				no_rekening: t.no_rekening,
+				tagihan: t.tagihan,
+				sisa: t.sisa,
+				amount: t.sisa,
+			});
+		});
+		frm.refresh_field("rincian_payroll");
+
+		if (!bersisa.length) {
+			frappe.msgprint(__("Daftar BPJS {0} sudah lunas.", [frm.doc.no_daftar_bpjs]));
+		} else {
+			await frm.set_value("paid_to", bersisa[0].account);
+		}
+		me.pakai_tujuan(frm);
+		me.hitung_total(frm);
+	},
+
 	// Tagihan Potongan / BPJS dibayar ke rekening dokumen asalnya, bukan
 	// rekening unit; sama dengan tujuan_transfer di server.
 	pakai_tujuan(frm) {
@@ -226,7 +288,7 @@ $.extend(sth.pembayaran_payroll, {
 
 	// Bank dan rekening dari baris rincian; kosong kalau tidak ada.
 	tujuan_transfer(frm) {
-		if (frm.doc.tipe_transfer !== "Payroll Entry") return { bank: "", no_rekening: "" };
+		if (!["Payroll Entry", "Daftar BPJS"].includes(frm.doc.tipe_transfer)) return { bank: "", no_rekening: "" };
 
 		const unik = (f) =>
 			[...new Set((frm.doc.rincian_payroll || []).map((d) => (d[f] || "").trim()).filter(Boolean))].join(", ");
