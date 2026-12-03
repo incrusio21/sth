@@ -137,12 +137,14 @@
                                                 style="width: 100%;" value="{{ item.merek or '' }}" required>
                                         </td>
                                         <td data-field="country">
-                                            <select class="form-select" name="country[]" required>
+                                            <input type="text" name="country[]" class="form-control form-control-sm"
+                                                style="width: 100%;" value="{{ item.country or '' }}" required>
+                                            <!-- <select class="form-select" name="country[]" required>
                                                 {% for data in country %}
                                                 <option value="{{ data }}" {{ "selected" if data==item.country }}>{{
                                                     data }}</option>
                                                 {% endfor %}
-                                            </select>
+                                            </select> -->
                                         </td>
                                         <td data-field="desc">
                                             <textarea class="form-control form-control-sm" name="desc[]" rows="1"
@@ -261,7 +263,7 @@
                                 {% endfor %}
                             </select>
                         </div>
-                        <div class="col-12 col-md-6">
+                        <div class="col-12 col-md-6" style="display: none;">
                             <label class="form-label">Lokasi Pengiriman</label>
                             <textarea class="form-control" rows="2">{{ lokasi_pengiriman or "" }}</textarea>
                         </div>
