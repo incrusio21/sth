@@ -143,6 +143,10 @@ sth.patches.repost_jurnal_ppd
 # komponen di-rename jadi 'PPH21 TER GROSS UP'). Jalankan sesudah pph21_addons
 # dilepas dan sth di-migrate. Default-nya uji coba; tulis dengan
 # --kwargs "{'terapkan': 1}".
+# betulkan_timbangan_tbg_21227 juga tidak didaftarkan: bruto TBG-21227 26670 jadi
+# 26690 (netto 18200), DN-00731 diganti DN 18000, qty SO-154 & DO-152 jadi 210020.
+# Jalankan paling awal, sebelum dua patch sounding di bawah. Default-nya uji coba;
+# tulis dengan --kwargs "{'terapkan': 1}".
 # betulkan_tinggi_sounding_sscpodb_0240 juga tidak didaftarkan: bacaan tinggi ketiga
 # SSCPODB-0240 salah ketik 22559 dibetulkan ke 2259 lalu tonase dihitung ulang.
 # Jalankan sebelum selesaikan_sounding_cpo_tprm_november. Default-nya uji coba;
