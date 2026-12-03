@@ -715,7 +715,7 @@ def _cancel_linked_pe_leasing(doc) -> None:
 def purchase_invoice_query(doctype, txt, searchfield, start, page_len, filters):
 	"""
 	Sewa/Asuransi: PINV bertipe sama yang belum dipakai Transaksi Berulang lain.
-	Leasing: PINV mana pun yang dipakai kurang dari total qty-nya (satu dokumen per unit).
+	Leasing: PINV bertipe Leasing yang dipakai kurang dari total qty-nya (satu dokumen per unit).
 
 	Dulu dihitung di client dengan get_doc per PINV yang sudah dipakai; kalau salah
 	satunya gagal dibaca, filter lama (mis. invoice_type Sewa) tertinggal dan PINV
@@ -754,7 +754,7 @@ def purchase_invoice_query(doctype, txt, searchfield, start, page_len, filters):
 	pi_filters = [["docstatus", "<", 2]]
 	if filters.get("supplier"):
 		pi_filters.append(["supplier", "=", filters.supplier])
-	if jenis in ("SEWA", "ASURANSI"):
+	if jenis in ("SEWA", "ASURANSI", "LEASING"):
 		pi_filters.append(["invoice_type", "=", jenis])
 	if exclude:
 		pi_filters.append(["name", "not in", exclude])
