@@ -62,7 +62,7 @@ class SoundingStockCPOdiBST(Document):
 
 	def validate_minus_value(self):
 		if (
-			flt(self.produksi_cpo) < 0
+			(flt(self.produksi_cpo) < 0 and not susut_tanpa_olah(self))
 			or flt(self.oer_netto_1) < 0
 			or flt(self.oer_netto_2) < 0
 			or flt(self.rata_rata_oer_bulanan) < 0
@@ -354,6 +354,29 @@ class SoundingStockCPOdiBST(Document):
 		return hitung_ulang_rekap(self.doctype, self.unit, self.tanggal_proses)
 
 
+
+
+# Di hari tanpa olah produksinya mestinya nol, jadi selisih ukur tangki
+# yang tersisa adalah susut — biasanya puluhan kilo. Batas ini memisahkan
+# susut wajar dari hasil sounding yang salah input.
+BATAS_SUSUT_TANPA_OLAH = 1000
+
+
+def susut_tanpa_olah(doc):
+	"""Produksi minus kecil di hari pabrik tidak mengolah, yang boleh disubmit.
+
+	Contohnya SSCPODB-0236 (TPRM, 20 November): tanpa olah, tangki terukur
+	415.387 kg sementara stock awal ditambah retur dikurangi pengiriman 415.458
+	kg, jadi produksinya -70,81. Returnya tidak bisa dibatalkan karena DN
+	return-nya menahan Sales Order dari kelebihan kirim, dan hasil ukur tangki
+	memang yang dipegang. Susutnya keluar sebagai Material Issue lewat
+	create_ste, yang sudah menangani produksi minus.
+
+	Hari yang mengolah tetap ditolak kalau minus: di sana minus berarti
+	pengiriman, stock awal, atau sounding-nya yang salah.
+	"""
+	produksi = flt(doc.produksi_cpo)
+	return not flt(doc.tbs_olah) and -BATAS_SUSUT_TANPA_OLAH <= produksi < 0
 
 
 @frappe.whitelist()

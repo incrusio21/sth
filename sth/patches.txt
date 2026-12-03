@@ -143,3 +143,12 @@ sth.patches.repost_jurnal_ppd
 # komponen di-rename jadi 'PPH21 TER GROSS UP'). Jalankan sesudah pph21_addons
 # dilepas dan sth di-migrate. Default-nya uji coba; tulis dengan
 # --kwargs "{'terapkan': 1}".
+# betulkan_tinggi_sounding_sscpodb_0240 juga tidak didaftarkan: bacaan tinggi ketiga
+# SSCPODB-0240 salah ketik 22559 dibetulkan ke 2259 lalu tonase dihitung ulang.
+# Jalankan sebelum selesaikan_sounding_cpo_tprm_november. Default-nya uji coba;
+# tulis dengan --kwargs "{'terapkan': 1}".
+# selesaikan_sounding_cpo_tprm_november juga tidak didaftarkan: membatalkan tiga
+# Material Receipt CPO sementara TPRM (20 & 27 Nov) lalu submit Sounding CPO
+# 20-30 Nov berurutan dalam satu transaksi, stok minus diizinkan selama transaksi
+# itu saja. Berhenti kalau ada sounding minus/tak wajar. Default-nya uji coba;
+# tulis dengan --kwargs "{'terapkan': 1}".
