@@ -58,27 +58,50 @@ class Attendance:
         designation = frappe.get_cached_doc("Designation", self.doc.designation)
         self.doc.premi_amount = 0
 
-        # set nilai premi dan tipe apa saja yang bisa di dapatkan.
-        # baris tanpa company berlaku untuk semua company, tapi kalah dari baris
-        # yang company-nya sama persis
         pt = "Hari Biasa" if not self.doc.is_holiday else "Hari Libur"
+
+        priorities = {
+            "company_unit": 4,
+            "company": 3,
+            "unit": 2,
+            "default": 1,
+        }
+
         premi = None
+        highest_priority = 0
+
         for row in designation.premi:
-            if row.premi_type != pt or (row.company and row.company != self.doc.company):
+            if row.premi_type != pt:
                 continue
 
-            if row.company:
-                premi = row
-                break
+            if row.company and row.company != self.doc.company:
+                continue
 
-            premi = premi or row
+            if row.unit and row.unit != self.doc.unit:
+                continue
+
+            if row.company and row.unit:
+                priority = priorities["company_unit"]
+            elif row.company:
+                priority = priorities["company"]
+            elif row.unit:
+                priority = priorities["unit"]
+            else:
+                priority = priorities["default"]
+
+            if priority > highest_priority:
+                premi = row
+                highest_priority = priority
 
         if not premi:
             return
 
-        self.doc.salary_component = premi.salary_component \
-            or get_premi_attendance_settings(premi.premi_type) \
+        self.doc.salary_component = (
+            premi.salary_component
+            or get_premi_attendance_settings(premi.premi_type)
             or designation.salary_component
+        )
+
         self.doc.premi_amount = premi.amount or 0
             
     def create_or_update_payment_log(self):

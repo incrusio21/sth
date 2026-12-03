@@ -1322,29 +1322,45 @@ class SalarySlip(SalarySlip):
 
 		designation = frappe.get_cached_doc("Designation", self.designation)
 
-		# hanya baris Tutup Buku milik company slip; baris tanpa company jadi
-		# cadangan kalau company slip tidak punya baris sendiri. Sebelumnya
-		# baris company lain ikut dijumlahkan, termasuk premi Hari Biasa.
+		# Filter baris Tutup Buku yang sesuai dengan company dan unit
 		list_premi = [
 			p for p in designation.premi
-			if p.premi_type == "Tutup Buku" and p.company == self.company
-		] or [
-			p for p in designation.premi
-			if p.premi_type == "Tutup Buku" and not p.company
+			if p.premi_type == "Tutup Buku"
+			and (not p.company or p.company == self.company)
+			and (not p.unit or p.unit == self.unit)
 		]
 
+		# Prioritas: Company + Unit > Company > Unit > Default
+		if any(p.company and p.unit for p in list_premi):
+			list_premi = [
+				p for p in list_premi
+				if p.company and p.unit
+			]
+		elif any(p.company for p in list_premi):
+			list_premi = [
+				p for p in list_premi
+				if p.company
+			]
+		elif any(p.unit for p in list_premi):
+			list_premi = [
+				p for p in list_premi
+				if p.unit
+			]
+
 		for premi in list_premi:
-			salary_component = premi.salary_component \
-				or get_premi_attendance_settings(premi.premi_type) \
+			salary_component = (
+				premi.salary_component
+				or get_premi_attendance_settings(premi.premi_type)
 				or designation.salary_component
-			# print(salary_component)
+			)
+
 			key = (salary_component, "earnings")
 			self._employee_payment.setdefault(key, {
 				"account": {},
 				"amount": 0,
 			})
 
-			self._employee_payment[key]["amount"] += premi.amount
+			self._employee_payment[key]["amount"] += premi.amount or 0
 	
 	def set_harvest_incentive(self):
 		from sth.plantation import get_plantation_settings
