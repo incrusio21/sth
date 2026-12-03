@@ -123,8 +123,25 @@ class LemburList(Document):
 			end_date = add_days(row.overtime_date, 1) if row.overtime_to < row.overtime_from else row.overtime_date
 			attendance = get_datetime("{} {}".format(end_date, row.overtime_to))
 
-			if not attendance:
+			att_status = frappe.get_value(
+				"Attendance",
+				{"employee": self.employee, "attendance_date": row.overtime_date, "docstatus": 1},
+				["status", "leave_type"],
+				as_dict=1,
+			)
+
+			if not (attendance and att_status):
 				frappe.throw('Employee did not check out on {}'.format(format_date(row.overtime_date, "dd-mm-yyyy")))
+
+			is_present = att_status.status == "Present"
+			is_off_hari_ke_7 = att_status.status == "On Leave" and att_status.leave_type == "OFF Hari Ke 7"
+
+			if not (is_present or is_off_hari_ke_7):
+				frappe.throw(
+					f'Employee Attendance Status {att_status.status}'
+					f'{" (" + att_status.leave_type + ")" if att_status.leave_type else ""}'
+					f' on {format_date(row.overtime_date, "dd-mm-yyyy")}'
+				)
 
 			# waktu lembur - waktu pulang 
 			# out = get_datetime(attendance)
