@@ -111,6 +111,17 @@ class SoundingStockCPOdiBST(Document):
 		self.calculate_totals()
 
 	def get_delivery(self):
+		"""Pengiriman bersih hari itu: Timbangan keluar dikurangi Timbangan Return.
+
+		Return CPO adalah sisa muatan truk yang kembali ke tangki. LHP dan OWL
+		mencatatnya sebagai pengurang pengiriman, jadi di sini pun begitu —
+		contohnya 20 November TPRM: kirim 68.450 - retur 200 = 68.250.
+
+		Dulu returnya dijadikan adjustment yang menambah stock awal (contohnya
+		SSCPODB-0172, 31 Oktober: 758.041,1 + 10.770). Produksinya sama persis —
+		rumusnya stock BST + pengiriman - stock awal — tapi stock awal dan
+		pengirimannya sama-sama tidak cocok dengan LHP di hari yang ada returnya.
+		"""
 		data = frappe.db.sql("""
 			select sum(coalesce(netto_2,0)) as qty
 			from `tabTimbangan` t
@@ -119,7 +130,8 @@ class SoundingStockCPOdiBST(Document):
 				and coalesce(t.type, '') != 'Return'
 		""",(self.unit,self.tanggal_proses),as_dict=True)
 
-		return data[0].qty if data else 0
+		kirim = flt(data[0].qty) if data else 0
+		return kirim - get_qty_retur_timbangan("CPO", self.unit, self.tanggal_proses)
 
 	def get_sortasi(self):
 		"""Potongan sortasi yang belum terpakai sampai tanggal proses.
@@ -166,12 +178,8 @@ class SoundingStockCPOdiBST(Document):
 		tanggal sounding sebelumnya — yang justru ada di dalam stock awal — tidak
 		pernah terhitung sama sekali.
 
-		Timbangan Return di tanggal proses ikut jadi adjustment dan menambah
-		stock awal. Delivery Note return-nya masuk gudang BST hari itu juga, jadi
-		belum ada di saldo sebelum tanggal proses, padahal CPO-nya sudah kembali
-		ke tangki dan terbaca di sounding. Bagian sebelum adjustment tidak ikut
-		berubah karena retur memang tidak ada di saldo ledger itu. Contohnya
-		SSCPODB-0172 (TPRM, 31 Oktober): 758.041,1 + retur 10.770 = 768.811,1.
+		Timbangan Return di tanggal proses tidak ikut di sini, melainkan
+		mengurangi pengiriman — lihat get_delivery.
 		"""
 		self.adjustment = get_adjustment_stock(
 			frappe.db.get_value("Item", {"tipe_barang": "CPO"}),
@@ -188,18 +196,14 @@ class SoundingStockCPOdiBST(Document):
 		else:
 			self.stock_awal = flt(self.stock_awal_sebelum_adjustment) + flt(self.adjustment)
 
-		retur = get_qty_retur_timbangan("CPO", self.unit, self.tanggal_proses)
-		self.adjustment = flt(self.adjustment) + retur
-		self.stock_awal = flt(self.stock_awal) + retur
-
 	def calculate_totals(self) :
 		# Dua tonase ini dihitung di sisi JS dari hasil sounding dikali berat jenis.
 		# Kalau salah satu bahannya belum ada, hasil kalinya NaN dan JSON menuliskan
 		# NaN sebagai null, jadi yang sampai di sini None - bukan nol. Tanpa flt,
 		# penjumlahannya meledak sebelum sempat divalidasi.
 		total_stock = flt(self.tonase_sebenarnya) + flt(self.tonase_sebenarnya_2)
-		# Timbangan Return sudah masuk stock_awal lewat set_adjustment, jadi
-		# tidak dikurangkan lagi di sini.
+		# Timbangan Return sudah mengurangi pengiriman_cpo lewat get_delivery,
+		# jadi tidak dihitung lagi di sini.
 		total_produksi = (total_stock + flt(self.pengiriman_cpo)) - flt(self.stock_awal)
 		self.stock_bst = total_stock
 		# Dua desimal, sama dengan qty di Stock Ledger. stock_awal dibaca dari
@@ -366,10 +370,9 @@ def susut_tanpa_olah(doc):
 	"""Produksi minus kecil di hari pabrik tidak mengolah, yang boleh disubmit.
 
 	Contohnya SSCPODB-0236 (TPRM, 20 November): tanpa olah, tangki terukur
-	415.387 kg sementara stock awal ditambah retur dikurangi pengiriman 415.458
-	kg, jadi produksinya -70,81. Returnya tidak bisa dibatalkan karena DN
-	return-nya menahan Sales Order dari kelebihan kirim, dan hasil ukur tangki
-	memang yang dipegang. Susutnya keluar sebagai Material Issue lewat
+	415.387 kg sementara stock awal dikurangi pengiriman bersih 483.688 -
+	68.250 = 415.438 kg, jadi produksinya -50,81. Hasil ukur tangki memang yang
+	dipegang. Susutnya keluar sebagai Material Issue lewat
 	create_ste, yang sudah menangani produksi minus.
 
 	Hari yang mengolah tetap ditolak kalau minus: di sana minus berarti

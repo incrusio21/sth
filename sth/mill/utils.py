@@ -422,8 +422,13 @@ def get_potongan_sortasi(unit, tanggal_proses, pabrik=None):
 	# sehari sesudahnya
 	mulai = add_days(olah_terakhir, 1) if olah_terakhir else tanggal_proses
 
+	# Dibulatkan per tiket, baru dijumlah — cara LHP/OWL. Diuji pada 1.316
+	# tiket TBS TPRM November 2026: cocok dengan LHP 29 dari 30 hari, sedangkan
+	# jumlah pecahan apa adanya cuma cocok 6 hari (20 November 15.976,46 vs LHP
+	# 15.977). netto_2 di Timbangan sendiri tidak dibulatkan, jadi Data TBS dan
+	# stok TBS tidak ikut berubah.
 	nilai = frappe.db.sql("""
-		select sum(coalesce(t.netto - t.netto_2, 0))
+		select sum(round(coalesce(t.netto - t.netto_2, 0)))
 		from `tabTimbangan` t
 		join `tabItem` i on t.kode_barang = i.name
 		where i.tipe_barang = 'TBS' and t.docstatus = 1
