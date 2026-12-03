@@ -149,8 +149,9 @@ def item_ongkos_angkut():
 @frappe.whitelist()
 @frappe.validate_and_sanitize_search_inputs
 def query_do_transportir(doctype, txt, searchfield, start, page_len, filters):
-	"""Pilihan Document No: DO submit milik company, kalau supplier sudah diisi
-	hanya DO yang memuat supplier itu sebagai transportir.
+	"""Pilihan Document No: DO submit milik company yang sudah punya Sales Invoice
+	submit (pengakuan penjualan), relasinya sama dengan qty_sales_invoice. Kalau
+	supplier sudah diisi, hanya DO yang memuat supplier itu sebagai transportir.
 
 	Tidak lewat filter tabel anak bawaan: itu men-join baris armada sehingga satu
 	DO muncul sekali per truk di dropdown.
@@ -170,6 +171,16 @@ def query_do_transportir(doctype, txt, searchfield, start, page_len, filters):
 		  AND d.is_return = 0
 		  AND d.company = %(company)s
 		  AND (d.name LIKE %(txt)s OR d.customer_name LIKE %(txt)s)
+		  AND EXISTS (
+			SELECT 1
+			FROM `tabSales Invoice Item` sii
+			INNER JOIN `tabSales Invoice` si ON si.name = sii.parent
+			INNER JOIN `tabDelivery Note` dn ON dn.name = sii.delivery_note
+			LEFT JOIN `tabDelivery Note Item` dni ON dni.name = sii.dn_detail
+			LEFT JOIN `tabDelivery Order Item` doi ON doi.name = dni.delivery_order_item
+			WHERE si.docstatus = 1
+			  AND si.is_return = 0
+			  AND COALESCE(doi.parent, NULLIF(dn.delivery_order, '')) = d.name)
 		  {kondisi}
 		ORDER BY d.posting_date DESC, d.name DESC
 		LIMIT %(start)s, %(page_len)s
