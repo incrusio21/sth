@@ -704,3 +704,76 @@ def _cancel_linked_pe_leasing(doc) -> None:
 				pe_doc.delete()
 		except frappe.DoesNotExistError:
 			pass
+
+
+# ─────────────────────────────────────────────────────────────────────────────
+# Query field Tarik Purchase Invoice
+# ─────────────────────────────────────────────────────────────────────────────
+
+@frappe.whitelist()
+@frappe.validate_and_sanitize_search_inputs
+def purchase_invoice_query(doctype, txt, searchfield, start, page_len, filters):
+	"""
+	Sewa/Asuransi: PINV bertipe sama yang belum dipakai Transaksi Berulang lain.
+	Leasing: PINV mana pun yang dipakai kurang dari total qty-nya (satu dokumen per unit).
+
+	Dulu dihitung di client dengan get_doc per PINV yang sudah dipakai; kalau salah
+	satunya gagal dibaca, filter lama (mis. invoice_type Sewa) tertinggal dan PINV
+	leasing tidak muncul.
+	"""
+	filters = frappe._dict(filters or {})
+	jenis = (filters.get("jenis_transaksi") or "").upper()
+
+	used = frappe.db.sql(
+		"""
+		SELECT tarik_purchase_invoice, COUNT(*)
+		FROM `tabTransaksi Berulang`
+		WHERE docstatus < 2
+			AND IFNULL(tarik_purchase_invoice, '') != ''
+			AND name != %s
+		GROUP BY tarik_purchase_invoice
+		""",
+		filters.get("current") or "",
+	)
+	used_count = dict(used)
+
+	if jenis == "LEASING" and used_count:
+		qty = dict(frappe.db.sql(
+			"""
+			SELECT parent, SUM(qty)
+			FROM `tabPurchase Invoice Item`
+			WHERE parent IN %s
+			GROUP BY parent
+			""",
+			(tuple(used_count),),
+		))
+		exclude = [pi for pi, n in used_count.items() if n >= flt(qty.get(pi))]
+	else:
+		exclude = list(used_count)
+
+	pi_filters = [["docstatus", "<", 2]]
+	if filters.get("supplier"):
+		pi_filters.append(["supplier", "=", filters.supplier])
+	if jenis in ("SEWA", "ASURANSI"):
+		pi_filters.append(["invoice_type", "=", jenis])
+	if exclude:
+		pi_filters.append(["name", "not in", exclude])
+
+	or_filters = None
+	if txt:
+		or_filters = [
+			["name", "like", f"%{txt}%"],
+			["supplier", "like", f"%{txt}%"],
+			["bill_no", "like", f"%{txt}%"],
+		]
+
+	return frappe.get_list(
+		"Purchase Invoice",
+		filters=pi_filters,
+		or_filters=or_filters,
+		fields=["name", "supplier", "invoice_type", "posting_date"],
+		order_by="posting_date desc, name desc",
+		limit_start=start,
+		limit_page_length=page_len,
+		as_list=True,
+	)

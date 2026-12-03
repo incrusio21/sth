@@ -297,56 +297,16 @@ function hitung_bulan(frm) {
     }
 }
 
-async function set_pi_filter(frm) {
-    const jenis_transaksi = (frm.doc.jenis_transaksi || '').toLowerCase();
-    const is_leasing = frm.doc.jenis_transaksi === 'LEASING';
-
-    // Ambil semua PI yang sudah dipakai di Transaksi Berulang lain
-    const results = await frappe.db.get_list('Transaksi Berulang', {
-        filters: [
-            ['name', '!=', frm.doc.name || ''],
-            ['docstatus', '!=', 2]
-        ],
-        fields: ['tarik_purchase_invoice'],
-        limit: 0
-    });
-
-    const used_pi_raw = results
-        .map(r => r.tarik_purchase_invoice)
-        .filter(Boolean);
-
-    let used_pi = [];
-
-    if (is_leasing) {
-        // Hitung berapa kali tiap PI dipakai
-        const pi_count = {};
-        for (const pi of used_pi_raw) {
-            pi_count[pi] = (pi_count[pi] || 0) + 1;
-        }
-
-        // Hanya exclude PI yang hitungannya sudah >= qty-nya
-        const unique_pis = Object.keys(pi_count);
-        await Promise.all(unique_pis.map(async (pi) => {
-            const pi_doc = await frappe.db.get_doc('Purchase Invoice', pi);
-            const max_qty = (pi_doc.items || []).reduce((sum, item) => sum + (item.qty || 0), 0);
-            if (pi_count[pi] >= max_qty) {
-                used_pi.push(pi);
-            }
-        }));
-
-    } else {
-        // Non-Leasing: exclude semua PI yang sudah pernah dipakai
-        used_pi = [...new Set(used_pi_raw)];
-    }
-
+function set_pi_filter(frm) {
+    // Filter dibaca ulang dari frm.doc setiap kali dropdown dibuka, dan PINV yang
+    // sudah terpakai dihitung di server (purchase_invoice_query).
     frm.set_query('tarik_purchase_invoice', function () {
         return {
+            query: 'sth.accounting_sth.doctype.transaksi_berulang.transaksi_berulang.purchase_invoice_query',
             filters: {
-                ...(frm.doc.nama_vendor && { supplier: frm.doc.nama_vendor }),
-                ...(used_pi.length && { name: ['not in', used_pi] }),
-                ...((jenis_transaksi === 'sewa' || jenis_transaksi === 'asuransi') && {
-                    invoice_type: jenis_transaksi
-                })
+                jenis_transaksi: frm.doc.jenis_transaksi || '',
+                supplier: frm.doc.nama_vendor || '',
+                current: frm.is_new() ? '' : frm.doc.name,
             }
         };
     });
