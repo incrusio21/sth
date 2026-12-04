@@ -8,7 +8,9 @@
  "field_order": [
   "rincian_dokumen_finance",
   "upload_file",
-  "mandatory"
+  "mandatory",
+  "column_break_ndup",
+  "mandatory_condition"
  ],
  "fields": [
   {
@@ -31,13 +33,23 @@
    "fieldname": "mandatory",
    "fieldtype": "Check",
    "label": "Mandatory"
+  },
+  {
+   "fieldname": "column_break_ndup",
+   "fieldtype": "Column Break"
+  },
+  {
+   "depends_on": "eval:doc.mandatory",
+   "fieldname": "mandatory_condition",
+   "fieldtype": "Text",
+   "label": "Mandatory Condition"
   }
  ],
  "grid_page_length": 50,
  "index_web_pages_for_search": 1,
  "istable": 1,
  "links": [],
- "modified": "2026-02-12 09:34:39.373032",
+ "modified": "2026-12-03 16:59:53.618459",
  "modified_by": "Administrator",
  "module": "Finance STH",
  "name": "Kriteria Upload Dokumen Finance",

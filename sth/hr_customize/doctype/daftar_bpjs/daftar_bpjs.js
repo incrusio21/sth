@@ -39,6 +39,7 @@ frappe.ui.form.on('Daftar BPJS', {
 		}
 		
 		view_gl_entry(frm)
+		buat_payment_voucher(frm)
 		
 	},
 });
@@ -56,4 +57,19 @@ function view_gl_entry(frm){
 			frappe.set_route('query-report', 'General Ledger');
 		}, __('View'));
 	}
+}
+
+// Pembayaran BPJS mengacu ke Daftar BPJS (sth.hr_customize.pembayaran_bpjs);
+// Payment Entry baru mengisi rinciannya sendiri dari No Daftar BPJS.
+function buat_payment_voucher(frm) {
+	if (frm.doc.docstatus != 1) return;
+
+	frm.add_custom_button(__('Payment Voucher'), () => {
+		frappe.new_doc('Payment Entry', {
+			payment_type: 'Internal Transfer',
+			company: frm.doc.pt,
+			tipe_transfer: 'Daftar BPJS',
+			no_daftar_bpjs: frm.doc.name,
+		});
+	}, __('Create'));
 }
