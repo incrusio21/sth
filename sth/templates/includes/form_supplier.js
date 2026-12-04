@@ -316,7 +316,7 @@ document.addEventListener("readystatechange", () => {
     if (is_exist_sq) {
         console.log(is_exist_sq);
 
-        // window.location.replace("/success-page");
+        window.location.replace("/success-page");
     } else {
         document.documentElement.style.visibility = "visible";
         new FormSupplier()
