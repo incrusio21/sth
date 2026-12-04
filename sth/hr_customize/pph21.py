@@ -24,6 +24,8 @@ from frappe.utils import flt, getdate
 # sama seperti perilaku pph21_addons dulu.
 KOMPONEN_POTONGAN_DEFAULT = "PPH21 TER"
 KOMPONEN_GROSS_UP_DEFAULT = "PPH21 TER Gross Up"
+# Potongan yang mengurangi bruto PPh21 TER (mis. potongan keterlambatan uang kehadiran).
+KOMPONEN_PENGURANG_BRUTO = "POTONGAN UANG KEHADIRAN (D)"
 
 PTKP = {
 	"TK0": 54_000_000,
@@ -231,7 +233,12 @@ def calculate_tax(doc, method=None):
 
 	akhir = getdate(doc.end_date)
 	bruto_gaji = sum(flt(row.amount) for row in doc.earnings if row.is_tax_applicable == 1)
-
+	pengurang_bruto = sum(
+		flt(row.amount)
+		for row in doc.deductions
+		if row.salary_component in KOMPONEN_PENGURANG_BRUTO
+	)
+	bruto_gaji = max(bruto_gaji - pengurang_bruto, 0)
 	nominal_pph21_ter = flt(calculate_tarif_pajak_ter(
 		doc.pkp_status,
 		bruto_gaji,

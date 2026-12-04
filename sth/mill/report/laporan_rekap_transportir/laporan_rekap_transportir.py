@@ -111,7 +111,7 @@ def get_data(filters):
 		FROM `tabTimbangan` as t
 		LEFT JOIN `tabDelivery Order` as do ON do.name = t.do_no
 		LEFT JOIN `tabDelivery Order Item` as doi ON doi.parent = do.name
-		LEFT JOIN `tabSales Invoice Item` as sii ON sii.parent = t.sales_invoice
+		LEFT JOIN `tabSales Invoice Item` as sii ON sii.sales_order = do.sales_order
 		LEFT JOIN `tabSupplier` as s ON s.name = t.transportir
   	WHERE t.docstatus = 1 AND t.nama_barang IN ('PALM KERNEL', 'CRUDE PALM OIL [CPO]') {conditions};
   """, filters, as_dict=True)
