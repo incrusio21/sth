@@ -30,6 +30,7 @@ def get_context(context):
         context.required_date = doc.schedule_date
         context.payment_terms = payment_terms
         context.lokasi_pengiriman = frappe.get_cached_value("Unit",doc.lokasi_pengiriman,"address")
+        context.keterangan = doc.keterangan
         
     return context
 
