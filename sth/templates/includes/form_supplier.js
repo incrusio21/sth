@@ -311,5 +311,14 @@ class FormSupplier {
 
 }
 
-new FormSupplier()
+document.addEventListener("readystatechange", () => {
+    const is_exist_sq = "{{ is_exist_sq }}"
+
+    if (is_exist_sq) {
+        window.location.replace("/success-page");
+    } else {
+        new FormSupplier()
+    }
+});
+
 
