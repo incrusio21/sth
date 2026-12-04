@@ -3,7 +3,8 @@ from frappe.utils import add_years, getdate, today
 
 POLICY = "HR-LPOL-2026-00003"
 LEAVE_TYPE = "Cuti"
-TIPE_KARYAWAN = "PKWTT"
+#GRADE_DIKECUALIKAN = "NON STAFF"
+#TIPE_KARYAWAN = "PKWTT"
 
 def alokasi_per_grade(tanggal=None, dry_run=1):
 	"""Buat Leave Allocation Cuti sesuai grade untuk karyawan yang sudah 1 tahun bekerja.
@@ -26,7 +27,8 @@ def alokasi_per_grade(tanggal=None, dry_run=1):
 
 	karyawan = frappe.get_all(
 		"Employee",
-		filters={"status": "Active", "grade": ("in", list(hari_per_grade)), "employment_type": TIPE_KARYAWAN,},
+		filters={"status": "Active", "grade": ("in", list(hari_per_grade))},
+		#filters={"status": "Active", "grade": ("in", [g for g in hari_per_grade if g not in GRADE_DIKECUALIKAN]), "employment_type": TIPE_KARYAWAN,},
 		fields=["name", "employee_name", "grade", "employment_type", "date_of_joining"],
 	)
 
