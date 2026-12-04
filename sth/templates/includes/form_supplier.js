@@ -313,9 +313,10 @@ class FormSupplier {
 
 document.addEventListener("readystatechange", () => {
     const is_exist_sq = "{{ is_exist_sq }}"
-
     if (is_exist_sq) {
-        window.location.replace("/success-page");
+        console.log(is_exist_sq);
+
+        // window.location.replace("/success-page");
     } else {
         document.documentElement.style.visibility = "visible";
         new FormSupplier()

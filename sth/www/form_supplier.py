@@ -38,8 +38,8 @@ def get_context(context):
             group by sq.name
         """,(rfq_name,context.supplier))
 
-        context.is_exist_sq = is_exist_sq[0][0] if is_exist_sq else None
-        
+        context.is_exist_sq = is_exist_sq[0][0] if is_exist_sq else ""
+
     return context
 
 
