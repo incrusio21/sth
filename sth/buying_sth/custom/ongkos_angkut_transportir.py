@@ -162,6 +162,8 @@ def query_do_transportir(doctype, txt, searchfield, start, page_len, filters):
 			SELECT 1 FROM `tabDelivery Order Transporter` t
 			WHERE t.parenttype = 'Delivery Order' AND t.parent = d.name
 			  AND t.transporter = %(supplier)s)"""
+	if filters.get("komoditi"):
+		kondisi += " AND d.komoditi = %(komoditi)s"
 
 	return frappe.db.sql(
 		f"""
@@ -188,6 +190,7 @@ def query_do_transportir(doctype, txt, searchfield, start, page_len, filters):
 		{
 			"company": filters.get("company"),
 			"supplier": filters.get("supplier"),
+			"komoditi": filters.get("komoditi"),
 			"txt": f"%{txt}%",
 			"start": start,
 			"page_len": page_len,

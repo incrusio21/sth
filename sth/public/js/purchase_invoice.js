@@ -1849,6 +1849,14 @@ function pilih_do_ongkos_angkut(frm) {
         title: __("Ambil dari Delivery Order"),
         fields: [
             {
+                label: __("Komoditi"),
+                fieldname: "komoditi",
+                fieldtype: "Link",
+                options: "Komoditi",
+                // DO yang sudah dipilih bisa jadi bukan komoditi ini lagi.
+                onchange: () => dialog.set_value("delivery_order", ""),
+            },
+            {
                 label: __("Delivery Order"),
                 fieldname: "delivery_order",
                 fieldtype: "Link",
@@ -1856,7 +1864,10 @@ function pilih_do_ongkos_angkut(frm) {
                 reqd: 1,
                 get_query: () => ({
                     query: "sth.buying_sth.custom.ongkos_angkut_transportir.query_do_transportir",
-                    filters: { company: frm.doc.company },
+                    filters: {
+                        company: frm.doc.company,
+                        komoditi: dialog.get_value("komoditi"),
+                    },
                 }),
             },
         ],
