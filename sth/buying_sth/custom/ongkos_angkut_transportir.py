@@ -165,7 +165,7 @@ def query_do_transportir(doctype, txt, searchfield, start, page_len, filters):
 
 	return frappe.db.sql(
 		f"""
-		SELECT d.name, d.customer_name, d.posting_date
+		SELECT d.name, d.customer_name, d.posting_date, d.komoditi
 		FROM `tabDelivery Order` d
 		WHERE d.docstatus = 1
 		  AND d.is_return = 0
