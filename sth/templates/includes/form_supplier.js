@@ -47,6 +47,16 @@ class FormSupplier {
 
         // this.initSelect2("select[name='country[]']");
         // $("select[name='country[]']").val("").trigger("change")
+        const elements = document.querySelectorAll('.number-format');
+
+        elements.forEach(element => {
+            const instance = AutoNumeric.getAutoNumericElement(element);
+
+            if (instance) {
+                instance.remove();
+            }
+        });
+
         AutoNumeric.multiple('.number-format', this.opt);
         // AutoNumeric.getAutoNumericElement('input[name="ppn_ongkos_angkut"]').set(11);
     }
@@ -311,5 +321,16 @@ class FormSupplier {
 
 }
 
-new FormSupplier()
+document.addEventListener("readystatechange", () => {
+    const is_exist_sq = "{{ is_exist_sq }}"
+    if (is_exist_sq) {
+        console.log(is_exist_sq);
+
+        window.location.replace("/success-page");
+    } else {
+        document.documentElement.style.visibility = "visible";
+        new FormSupplier()
+    }
+});
+
 

@@ -12,6 +12,10 @@
     <link href="https://cdn.jsdelivr.net/npm/air-datepicker@3.5.0/air-datepicker.min.css" rel="stylesheet">
 
     <style>
+        html {
+            visibility: hidden;
+        }
+
         /*body {
             background: url("/files/bg4.svg");
             background-position: center;
@@ -52,7 +56,10 @@
     <div class="pt-2">
         {% if status == "Open" %}
         <div class="container-fluid">
-            <div class="card-title fs-2">Supplier Quotation</div>
+            <div class="row">
+                <div class="col-xl-4 col-md-6 card-title fs-2">Supplier Quotation</div>
+                <div class="col-xl-8 col-md-6 card-title fs-2">{{ company }}</div>
+            </div>
             <hr>
             <form method="post" id="submit-form">
                 <div>
@@ -271,7 +278,7 @@
                     <div class="mb-3 row">
                         <div class="col-12">
                             <label class="form-label">Keterangan</label>
-                            <textarea name="keterangan" class="form-control" rows="3"></textarea>
+                            <textarea name="keterangan" class="form-control" rows="3">{{ keterangan }}</textarea>
                         </div>
                     </div>
                     <button class="btn btn-primary d-flex gap-2 ms-auto" id="btn-submit" type="submit">

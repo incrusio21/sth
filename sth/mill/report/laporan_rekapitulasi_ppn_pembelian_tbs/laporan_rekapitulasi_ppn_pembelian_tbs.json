@@ -1,0 +1,64 @@
+{
+ "add_total_row": 0,
+ "add_translate_data": 0,
+ "columns": [],
+ "creation": "2026-12-04 10:17:11.562750",
+ "disabled": 0,
+ "docstatus": 0,
+ "doctype": "Report",
+ "filters": [],
+ "idx": 0,
+ "is_standard": "Yes",
+ "letterhead": null,
+ "modified": "2026-12-04 10:17:11.562750",
+ "modified_by": "Administrator",
+ "module": "Mill",
+ "name": "Laporan Rekapitulasi PPN Pembelian TBS",
+ "owner": "Administrator",
+ "prepared_report": 0,
+ "ref_doctype": "Payment Entry",
+ "report_name": "Laporan Rekapitulasi PPN Pembelian TBS",
+ "report_type": "Script Report",
+ "roles": [
+  {
+   "role": "Accounting Manager"
+  },
+  {
+   "role": "Accounts User"
+  },
+  {
+   "role": "Finance UAT"
+  },
+  {
+   "role": "KASIR"
+  },
+  {
+   "role": "KEPALA TATA USAHA"
+  },
+  {
+   "role": "KEPALA TATA USAHA MILL"
+  },
+  {
+   "role": "ACCT MANAGER"
+  },
+  {
+   "role": "ACCT SPV"
+  },
+  {
+   "role": "ACCT STAFF"
+  },
+  {
+   "role": "FINANCE STAFF"
+  },
+  {
+   "role": "FINANCE SPV/AST FINANCE MANAGER"
+  },
+  {
+   "role": "FINANCE MANAGER"
+  },
+  {
+   "role": "ESTATE MANAGER"
+  }
+ ],
+ "timeout": 0
+}

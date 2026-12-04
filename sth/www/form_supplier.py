@@ -22,14 +22,24 @@ def get_context(context):
         context.supplier_name = frappe.get_cached_value("Supplier",context.supplier,"supplier_name")
 
         doc = frappe.get_doc("Request for Quotation",rfq_name)
+        context.company = doc.company
         context.items = doc.get("items")
         context.status = doc.get("custom_offering_status")
         context.country = frappe.get_all("Country",pluck="name")
-        context.is_exist_sq = frappe.db.exists("Supplier Quotation Item",{"request_for_quotation": rfq_name})
         context.required_date = doc.schedule_date
         context.payment_terms = payment_terms
         context.lokasi_pengiriman = frappe.get_cached_value("Unit",doc.lokasi_pengiriman,"address")
+        context.keterangan = doc.keterangan
         
+        is_exist_sq = frappe.db.sql("""
+            select sq.name from `tabSupplier Quotation` sq
+            join `tabSupplier Quotation Item` sqi on sq.name = sqi.parent
+            where sqi.request_for_quotation = %s and sq.supplier = %s
+            group by sq.name
+        """,(rfq_name,context.supplier))
+
+        context.is_exist_sq = is_exist_sq[0][0] if is_exist_sq else ""
+
     return context
 
 
