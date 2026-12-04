@@ -79,7 +79,9 @@ def create_sq():
 	doc_sq.apply_discount_on = "Net Total"
 	doc_sq.additional_discount_percentage = flt(charges_and_discount.get('discount'))
 	
-	doc_sq.insert(ignore_mandatory=True,ignore_permissions=True)
+	doc_sq.flags.ignore_permissions = True
+	
+	doc_sq.insert(ignore_mandatory=True)
 	frappe.db.set_value(doc_sq.doctype,doc_sq.name,"workflow_state","Need To Compare")
 	frappe.db.commit()
 	return {
