@@ -21,6 +21,8 @@
   "start_periode",
   "column_break_iwjc",
   "end_periode",
+  "ringkasan_section",
+  "ringkasan_html",
   "section_break_flfu",
   "daftar_bpjs_employee",
   "section_break_ixnx",
@@ -90,6 +92,16 @@
    "label": "End Periode"
   },
   {
+   "fieldname": "ringkasan_section",
+   "fieldtype": "Section Break",
+   "label": "Ringkasan per Program"
+  },
+  {
+   "fieldname": "ringkasan_html",
+   "fieldtype": "HTML",
+   "label": "Ringkasan per Program"
+  },
+  {
    "fieldname": "section_break_flfu",
    "fieldtype": "Section Break"
   },
@@ -145,7 +157,7 @@
  "index_web_pages_for_search": 1,
  "is_submittable": 1,
  "links": [],
- "modified": "2026-10-29 11:20:11.165210",
+ "modified": "2026-12-04 10:00:00.000000",
  "modified_by": "Administrator",
  "module": "HR Customize",
  "name": "Daftar BPJS",

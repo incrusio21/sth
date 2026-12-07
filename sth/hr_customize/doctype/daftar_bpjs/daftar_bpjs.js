@@ -18,6 +18,7 @@ frappe.ui.form.on('Daftar BPJS', {
 					callback: function(r) {
 						frm.enable_save();
 						frm.refresh_fields();
+						render_ringkasan(frm);
 						frm.dirty()
 						
 						if (r.message) {
@@ -40,9 +41,79 @@ frappe.ui.form.on('Daftar BPJS', {
 		
 		view_gl_entry(frm)
 		buat_payment_voucher(frm)
-		
+		render_ringkasan(frm)
+
 	},
 });
+
+// Ringkasan ikut berubah kalau baris detail disunting atau dihapus manual.
+frappe.ui.form.on('Set Up BPJS Detail Table', {
+	program: (frm) => render_ringkasan(frm),
+	beban_karyawan: (frm) => render_ringkasan(frm),
+	beban_perusahaan: (frm) => render_ringkasan(frm),
+	set_up_bpjs_detail_table_remove: (frm) => render_ringkasan(frm),
+});
+
+// Total beban per program (JHT, JP, JKK, JKM untuk TK; satu program untuk KES)
+// dari set_up_bpjs_detail_table. Dihitung di browser, tidak disimpan.
+function render_ringkasan(frm) {
+	const field = frm.get_field('ringkasan_html');
+	if (!field) return;
+
+	const rows = frm.doc.set_up_bpjs_detail_table || [];
+	if (!rows.length) {
+		field.$wrapper.html(`<div class="text-muted small">${__('Belum ada data. Klik Get Employee.')}</div>`);
+		return;
+	}
+
+	const program = {};
+	const karyawan = new Set();
+	for (const row of rows) {
+		const key = row.program || __('(Tanpa Program)');
+		program[key] = program[key] || { karyawan: 0, perusahaan: 0 };
+		program[key].karyawan += flt(row.beban_karyawan);
+		program[key].perusahaan += flt(row.beban_perusahaan);
+		if (row.employee) karyawan.add(row.employee);
+	}
+
+	const fmt = (v) => format_currency(v, frappe.defaults.get_default('currency'));
+	const total = { karyawan: 0, perusahaan: 0 };
+	const baris = Object.entries(program).map(([nama, v]) => {
+		total.karyawan += v.karyawan;
+		total.perusahaan += v.perusahaan;
+		return `<tr>
+			<td>${frappe.utils.escape_html(nama)}</td>
+			<td class="text-right">${fmt(v.karyawan)}</td>
+			<td class="text-right">${fmt(v.perusahaan)}</td>
+			<td class="text-right">${fmt(v.karyawan + v.perusahaan)}</td>
+		</tr>`;
+	}).join('');
+
+	field.$wrapper.html(`
+		<div class="text-muted small" style="margin-bottom: 6px">
+			${__('{0} karyawan', [karyawan.size])}
+		</div>
+		<table class="table table-bordered table-sm" style="margin-bottom: 0">
+			<thead>
+				<tr>
+					<th>${__('Program')}</th>
+					<th class="text-right">${__('Beban Karyawan')}</th>
+					<th class="text-right">${__('Beban Perusahaan')}</th>
+					<th class="text-right">${__('Total')}</th>
+				</tr>
+			</thead>
+			<tbody>${baris}</tbody>
+			<tfoot>
+				<tr style="font-weight: 600">
+					<td>${__('Total {0}', [frappe.utils.escape_html(frm.doc.jenis_bpjs || '')])}</td>
+					<td class="text-right">${fmt(total.karyawan)}</td>
+					<td class="text-right">${fmt(total.perusahaan)}</td>
+					<td class="text-right">${fmt(total.karyawan + total.perusahaan)}</td>
+				</tr>
+			</tfoot>
+		</table>
+	`);
+}
 
 function view_gl_entry(frm){
 	if(frm.doc.docstatus == 1){
