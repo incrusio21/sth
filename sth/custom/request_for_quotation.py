@@ -24,11 +24,9 @@ def make_supplier_quotation_from_rfq(source_name, target_doc=None, for_supplier=
 	def postprocess(source, target_doc):
 		if for_supplier:
 			target_doc.supplier = for_supplier
-			args = get_party_details(for_supplier, party_type="Supplier", ignore_permissions=True)
-			target_doc.currency = args.currency or get_party_account_currency(
-				"Supplier", for_supplier, source.company
-			)
-			target_doc.buying_price_list = args.buying_price_list or frappe.db.get_value(
+			# args = get_party_details(for_supplier, party_type="Supplier", ignore_permissions=True)
+			target_doc.currency = "IDR"
+			target_doc.buying_price_list = frappe.db.get_value(
 				"Buying Settings", None, "buying_price_list"
 			)
 		set_missing_values(source, target_doc)

@@ -28,14 +28,14 @@ def create_sq():
 	rfq_name = decrypt(data.get("rfq"))
 	items_data = json.loads(data.get("items"))
 
-	doc_sq = make_supplier_quotation_from_rfq(rfq_name,for_supplier=data.get("supplier"))
+	doc_sq = frappe.new_doc("Supplier Quotation")
 	doc_sq.custom_file_upload = f"/private/files/{data.file_url}"
 	doc_sq.valid_till = data.get('valid_date')
 	doc_sq.syarat_pembayaran = data.get("syarat_pembayaran")
 	# doc_sq.custom_required_by = data.get('estimated_date')
 	doc_sq.alamat = frappe.db.get_value("Unit",doc_sq.lokasi_pengiriman,"address")
-	doc_sq.custom_material_request = doc_sq.items[0].material_request
-	doc_sq.items = []
+	doc_sq.currency = "IDR"
+	
 
 	doc_sq.append("upload_file_penawaran",{
 		"file_upload": f"/private/files/{data.file_url}"
@@ -81,9 +81,11 @@ def create_sq():
 	doc_sq.apply_discount_on = "Net Total"
 	doc_sq.additional_discount_percentage = flt(charges_and_discount.get('discount'))
 
-
+	doc_sq.custom_material_request = doc_sq.items[0].material_request
+	doc_sq.run_method("set_missing_values")
+	doc_sq.run_method("calculate_taxes_and_totals")
+	
 	doc_sq.insert(ignore_permissions=True,ignore_mandatory=True)
-
 	frappe.db.set_value(doc_sq.doctype,doc_sq.name,"workflow_state","Need To Compare")
 	frappe.db.commit()
 	return {

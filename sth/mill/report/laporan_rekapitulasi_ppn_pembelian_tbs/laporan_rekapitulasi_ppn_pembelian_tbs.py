@@ -13,6 +13,8 @@ def execute(filters=None):
 	query = frappe.db.sql(f"""
 		SELECT
 				'PEMBELIAN TBS LUAR' as transaksi,
+				pi.supplier_name as supplier,
+				pi.unit as unit,
 				pe.posting_date as tanggal,
 				ppt.total_terima as qty_kg,
 				(ppti.rate + ppti.bonus) as harga_kg,
@@ -42,6 +44,8 @@ def execute(filters=None):
 			`tabPayment Entry Reference` per ON per.parent = pe.name
 		LEFT JOIN
 			`tabPurchase Invoice` pi ON pi.name = per.reference_name
+		LEFT JOIN 
+			`tabSupplier` s ON s.name = pi.supplier
 		LEFT JOIN
 			`tabPengakuan Pembelian TBS` ppt ON ppt.name = pi.document_no 
 		LEFT JOIN
@@ -82,6 +86,18 @@ def get_columns():
 		{
 			"label": _("TRANSAKSI"),
 			"fieldname": "transaksi",
+			"fieldtype": "Data",
+			"width": 200,
+		},
+		{
+			"label": _("Supplier"),
+			"fieldname": "supplier",
+			"fieldtype": "Data",
+			"width": 250,
+		},
+		{
+			"label": _("Unit"),
+			"fieldname": "unit",
 			"fieldtype": "Data",
 			"width": 200,
 		},
