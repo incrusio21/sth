@@ -28,7 +28,8 @@ def get_context(context):
         context.country = frappe.get_all("Country",pluck="name")
         context.required_date = doc.schedule_date
         context.payment_terms = payment_terms
-        context.lokasi_pengiriman = frappe.get_cached_value("Unit",doc.lokasi_pengiriman,"address")
+        context.lokasi_pengiriman = doc.lokasi_pengiriman
+        context.alamat_pengiriman = frappe.get_cached_value("Unit",doc.lokasi_pengiriman,"address")
         context.keterangan = doc.keterangan
         
         is_exist_sq = frappe.db.sql("""

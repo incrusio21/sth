@@ -3,7 +3,6 @@
 class FormSupplier {
     constructor() {
         this.initData()
-        this.initDefValue()
         this.initEvent()
         this.initAction()
     }
@@ -26,10 +25,6 @@ class FormSupplier {
         }
         this.wrapperDiscount = $('tr[data-type="discount"]')
         this.dt = {}
-    }
-
-    initDefValue() {
-        $("select[name='lokasi_pengiriman']").val(`{{ lokasi_pengiriman }}`)
     }
 
     initEvent() {
@@ -265,6 +260,12 @@ class FormSupplier {
         })
 
         $("#submit-form").on("submit", function (e) {
+            if (window.processing_sq) {
+                return
+            } else {
+                window.processing_sq = true
+            }
+
             e.preventDefault()
             let items = {}
             let formData = new FormData();
@@ -300,6 +301,8 @@ class FormSupplier {
                     "X-Frappe-CSRF-Token": "{{ csrf_token }}"
                 },
                 success: function (res) {
+                    // console.log(res);
+                    window.processing_sq = false
                     self.uploadFile(file_upload, res.message.doctype, res.message.docname)
                 },
                 error: function (err) {
