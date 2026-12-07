@@ -7,13 +7,75 @@ from frappe import _
 
 def execute(filters=None):
 	columns = get_columns()
+	conditions = get_condition(filters)
 	data = []
 
-	data.append({
-		"transaksi": "Pembelian TBS",
-	})
+	query = frappe.db.sql(f"""
+		SELECT
+				'PEMBELIAN TBS LUAR' as transaksi,
+				pe.posting_date as tanggal,
+				ppt.total_terima as qty_kg,
+				(ppti.rate + ppti.bonus) as harga_kg,
+				ppt.total_seluruhnya as dpp,
+				(ppt.total_seluruhnya * (11/100)) as ppn,
+				ppt.total_pajak_pph_22 as pph,
+				(ppt.total_seluruhnya + (ppt.total_seluruhnya * (11/100))) as total_invoices,
+				pe.paid_amount as telah_dibayar,
+
+			pe.name,
+			pe.party_type,
+			pe.payment_type,
+			pe.tipe_transfer,
+			pe.company,
+			pe.party_type,
+			pe.party,
+			pe.reference_no,
+			pi.invoice_type,
+			per.reference_doctype,
+			per.outstanding_amount,
+			pe.paid_amount,
+			pe.request_release_date,
+			pe.workflow_state as workflow_state
+		FROM
+			`tabPayment Entry` pe
+		LEFT JOIN
+			`tabPayment Entry Reference` per ON per.parent = pe.name
+		LEFT JOIN
+			`tabPurchase Invoice` pi ON pi.name = per.reference_name
+		LEFT JOIN
+			`tabPengakuan Pembelian TBS` ppt ON ppt.name = pi.document_no 
+		LEFT JOIN
+			`tabPengakuan Pembelian TBS Item` ppti ON ppti.parent = ppt.name
+		WHERE per.reference_doctype = 'Purchase Invoice'
+		AND pi.invoice_type = 'Pengakuan Pembelian TBS'
+		{conditions}
+		GROUP BY pi.name;
+  """, filters, as_dict=True)
+
+	for row in query:
+		data.append(row)
+
 	return columns, data
 
+def get_condition(filters):
+	conditions = ""
+
+	if filters.get("company"):
+		conditions += " AND pi.company = %(company)s"
+
+	if filters.get("unit"):
+		conditions += " AND pi.unit = %(unit)s"
+
+	if filters.get("doc_no"):
+		conditions += " AND pi.name = %(doc_no)s"
+
+	if filters.get("supplier"):
+		conditions += " AND pi.supplier = %(supplier)s"
+
+	if filters.get("from_date") and filters.get("to_date"):
+		conditions += " AND pi.posting_date BETWEEN %(from_date)s AND %(to_date)s"
+
+	return conditions
 
 def get_columns():
 	return [

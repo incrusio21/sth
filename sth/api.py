@@ -1,6 +1,6 @@
 import frappe,json
 from frappe.utils import now,flt,cint,today
-from erpnext.buying.doctype.request_for_quotation.request_for_quotation import make_supplier_quotation_from_rfq
+from sth.custom.request_for_quotation import make_supplier_quotation_from_rfq
 from erpnext.stock.get_item_details import get_item_details
 from sth.utils import decrypt
 from sth.custom.supplier_quotation import get_taxes_template,close_status_another_sq,close_rfq
@@ -8,6 +8,8 @@ from sth.finance_sth.custom.cek_kriteria_upload_pe import get_bapp_links
 
 @frappe.whitelist(allow_guest=True)
 def create_sq():
+	logger = frappe.logger("log_form_suppliers")
+
 	data = frappe.form_dict
 	invalidMessage = validate_request(data)
 	if invalidMessage: 
@@ -79,22 +81,15 @@ def create_sq():
 	doc_sq.apply_discount_on = "Net Total"
 	doc_sq.additional_discount_percentage = flt(charges_and_discount.get('discount'))
 
-	try:	
-		doc_sq.flags.ignore_permissions = True
 
-		doc_sq.insert(ignore_permissions=True,ignore_mandatory=True)
-		
-		frappe.errprint(doc_sq.flags.ignore_permissions)
+	doc_sq.insert(ignore_permissions=True,ignore_mandatory=True)
 
-		frappe.db.set_value(doc_sq.doctype,doc_sq.name,"workflow_state","Need To Compare")
-		frappe.db.commit()
-		return {
-			"doctype": doc_sq.doctype,
-			"docname": doc_sq.name,
-		}
-	except Exception as e:
-		frappe.log_error(e)
-		raise
+	frappe.db.set_value(doc_sq.doctype,doc_sq.name,"workflow_state","Need To Compare")
+	frappe.db.commit()
+	return {
+		"doctype": doc_sq.doctype,
+		"docname": doc_sq.name,
+	}
 
 def validate_request(data):
 	message = []
