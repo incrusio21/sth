@@ -496,6 +496,15 @@ def _validate(doc) -> None:
 		"jurnal_debit" : "Jurnal Debit (COA)",
 		"jurnal_kredit": "Jurnal Kredit (COA)",
 	}
+	if doc.tarik_purchase_invoice and frappe.db.get_value(
+		"Purchase Invoice", doc.tarik_purchase_invoice, "docstatus"
+	) != 1:
+		frappe.throw(
+			f"Purchase Invoice <b>{doc.tarik_purchase_invoice}</b> belum submitted. "
+			"Hanya PINV yang sudah submitted yang bisa ditarik.",
+			title="Validasi Gagal",
+		)
+
 	missing = [label for field, label in required.items() if not doc.get(field)]
 	if doc.jenis_transaksi != "LEASING":
 
@@ -751,7 +760,7 @@ def purchase_invoice_query(doctype, txt, searchfield, start, page_len, filters):
 	else:
 		exclude = list(used_count)
 
-	pi_filters = [["docstatus", "<", 2]]
+	pi_filters = [["docstatus", "=", 1]]
 	if filters.get("supplier"):
 		pi_filters.append(["supplier", "=", filters.supplier])
 	if jenis in ("SEWA", "ASURANSI", "LEASING"):
