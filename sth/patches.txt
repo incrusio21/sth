@@ -156,3 +156,8 @@ sth.patches.repost_jurnal_ppd
 # 20-30 Nov berurutan dalam satu transaksi, stok minus diizinkan selama transaksi
 # itu saja. Berhenti kalau ada sounding minus/tak wajar. Default-nya uji coba;
 # tulis dengan --kwargs "{'terapkan': 1}".
+# hitung_ulang_hari_dinas_slip_draft juga tidak didaftarkan: menghitung ulang
+# Salary Slip draft staff up sesudah hari Perjalanan Dinas masuk payment days
+# dan total_hari_dinas dihitung per hari (32507c19), lalu menulisnya langsung
+# tanpa save supaya tidak muncul di history. Jalankan sesudah restart.
+# Default-nya uji coba; tulis dengan --kwargs "{'terapkan': 1}".
