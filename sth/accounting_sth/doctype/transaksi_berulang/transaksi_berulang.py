@@ -777,3 +777,24 @@ def purchase_invoice_query(doctype, txt, searchfield, start, page_len, filters):
 		limit_page_length=page_len,
 		as_list=True,
 	)
+
+
+@frappe.whitelist()
+def get_akun_hutang_leasing(purchase_invoice, company):
+	"""Akun Hutang Leasing supplier PINV untuk company ini (Supplier → hutang_leasing_procurement_settings).
+
+	Dulu dibaca di client dengan frappe.db.get_list langsung ke child table tanpa
+	parent doctype, yang selalu ditolak Frappe ("not a valid parent DocType").
+	"""
+	frappe.has_permission("Purchase Invoice", "read", purchase_invoice, throw=True)
+
+	supplier = frappe.db.get_value("Purchase Invoice", purchase_invoice, "supplier")
+	if not supplier:
+		return {"supplier": None, "account": None}
+
+	account = frappe.db.get_value(
+		"Hutang Leasing Procurement Settings",
+		{"parenttype": "Supplier", "parent": supplier, "company": company},
+		"account",
+	)
+	return {"supplier": supplier, "account": account}

@@ -390,12 +390,18 @@ function isi_jurnal_sewa(frm) {
 
         if(frm.doc.tarik_purchase_invoice){
             // 1. leasing_jurnal_debit → ambil dari Purchase Invoice → Supplier → hutang_leasing_procurement_settings
-            frappe.db.get_value(
-                'Purchase Invoice',
-                { name: frm.doc.tarik_purchase_invoice },
-                'supplier',
-                function (r) {
-                    if (!r || !r.supplier) {
+            // child table tidak bisa dibaca langsung dari client tanpa parent doctype
+            // ("not a valid parent DocType"), jadi dibaca lewat server
+            frappe.call({
+                method: 'sth.accounting_sth.doctype.transaksi_berulang.transaksi_berulang.get_akun_hutang_leasing',
+                args: {
+                    purchase_invoice: frm.doc.tarik_purchase_invoice,
+                    company: frm.doc.company
+                },
+                callback: function (r) {
+                    const hasil = r.message || {};
+
+                    if (!hasil.supplier) {
                         frappe.msgprint({
                             title: __('Supplier Tidak Ditemukan'),
                             message: __('Purchase Invoice tidak memiliki supplier.'),
@@ -404,49 +410,17 @@ function isi_jurnal_sewa(frm) {
                         return;
                     }
 
-                    // 1. leasing_jurnal_debit → Purchase Invoice → Supplier → child table hutang_leasing_procurement_settings
-                    frappe.db.get_value(
-                        'Purchase Invoice',
-                        { name: frm.doc.tarik_purchase_invoice },
-                        'supplier',
-                        function (r) {
-                            if (!r || !r.supplier) {
-                                frappe.msgprint({
-                                    title: __('Supplier Tidak Ditemukan'),
-                                    message: __('Purchase Invoice tidak memiliki supplier.'),
-                                    indicator: 'red'
-                                });
-                                return;
-                            }
-
-                            // Query langsung ke child table, filter parent=supplier & company
-                            frappe.db.get_list(
-                                'Hutang Leasing Procurement Settings',  // nama child doctype
-                                {
-                                    filters: {
-                                        parent: r.supplier,
-                                        parenttype: 'Supplier',
-                                        company: frm.doc.company
-                                    },
-                                    fields: ['account'],
-                                    limit: 1
-                                },
-                                function (rows) {
-                                    if (rows && rows.length > 0 && rows[0].account) {
-                                        frm.set_value('leasing_jurnal_debit', rows[0].account);
-                                    } else {
-                                        frappe.msgprint({
-                                            title: __('Akun Tidak Ditemukan'),
-                                            message: __('Tidak ada akun untuk company ' + frm.doc.company + ' di tabel Hutang Leasing Procurement Settings supplier ini.'),
-                                            indicator: 'red'
-                                        });
-                                    }
-                                }
-                            );
-                        }
-                    );
+                    if (hasil.account) {
+                        frm.set_value('leasing_jurnal_debit', hasil.account);
+                    } else {
+                        frappe.msgprint({
+                            title: __('Akun Tidak Ditemukan'),
+                            message: __('Tidak ada akun untuk company {0} di tabel Hutang Leasing Procurement Settings supplier {1}.', [frm.doc.company, hasil.supplier]),
+                            indicator: 'red'
+                        });
+                    }
                 }
-            );
+            });
 
             // 2. biaya_bunga_leasing_debit → akun 9210102
             frappe.db.get_value(
