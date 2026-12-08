@@ -27,6 +27,8 @@
   "amended_from",
   "ssa",
   "exit_interview_attach",
+  "alasan_phk_section",
+  "long_text_cfne",
   "section_break_xxek",
   "persetujuan_1",
   "persetujuan_2",
@@ -341,13 +343,22 @@
    "fieldtype": "Link",
    "label": "Persetujuan 4",
    "options": "User"
+  },
+  {
+   "fieldname": "alasan_phk_section",
+   "fieldtype": "Section Break",
+   "label": "Alasan PHK"
+  },
+  {
+   "fieldname": "long_text_cfne",
+   "fieldtype": "Long Text"
   }
  ],
  "grid_page_length": 50,
  "index_web_pages_for_search": 1,
  "is_submittable": 1,
  "links": [],
- "modified": "2026-12-07 14:44:02.186690",
+ "modified": "2026-12-07 15:16:19.675267",
  "modified_by": "Administrator",
  "module": "HR Customize",
  "name": "Perhitungan Kompensasi PHK",
