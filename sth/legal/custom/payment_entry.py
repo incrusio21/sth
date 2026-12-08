@@ -468,7 +468,7 @@ def tambah_je_ppn_nota_piutang(pe, dt, dn):
 
 def set_note_from_purchase_invoice(pe, dt, dn, doc):
     """
-    Keterangan PV diisi nama barang dari invoice-nya. Formatnya disamakan dengan pengisian
+    Keterangan PV diisi Keterangan invoice-nya, atau nama barang kalau Keterangan kosong. Formatnya disamakan dengan pengisian
     otomatis di form PV (satu baris per invoice), supaya keterangan tetap konsisten kalau
     nanti ada invoice lain ditambahkan manual di tabel references.
     """
@@ -483,7 +483,10 @@ def set_note_from_purchase_invoice(pe, dt, dn, doc):
         if item_name and item_name not in item_names:
             item_names.append(item_name)
 
-    if not item_names:
+    from sth.custom.payment_entry import isi_note_purchase_invoice
+
+    isi = isi_note_purchase_invoice(doc.get("keterangan"), item_names)
+    if not isi:
         return
 
-    pe.note = "{0}: {1}".format(dn, ", ".join(item_names))
+    pe.note = "{0}: {1}".format(dn, isi)
