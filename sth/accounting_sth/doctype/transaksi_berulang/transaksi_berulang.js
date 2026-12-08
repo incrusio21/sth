@@ -140,20 +140,12 @@ frappe.ui.form.on('Transaksi Berulang', {
 
                 }
 
-                // Fetch COA dari Non Voucher Match (child table di Purchase Invoice)
-                // Filter pakai parent = nama Purchase Invoice
-                return frappe.db.get_list('Non Voucher Match', {
-                    filters: {
-                        parent: frm.doc.tarik_purchase_invoice,
-                        parenttype: 'Purchase Invoice'
-                    },
-                    fields: ['coa'],
-                    limit: 1
-                });
-            })
-            .then(rows => {
-                if (rows && rows.length && rows[0].coa) {
-                    frm.set_value('jurnal_debit', rows[0].coa);
+                // COA baris pertama Non Voucher Match → jurnal_debit. Child table sudah
+                // ikut di get_doc; get_list langsung ke child table ditolak Frappe
+                // ("not a valid parent DocType").
+                let nvm = (pi.non_voucher_match || [])[0];
+                if (nvm && nvm.coa) {
+                    frm.set_value('jurnal_debit', nvm.coa);
                 }
             })
             .catch(err => {
