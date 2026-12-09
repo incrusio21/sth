@@ -499,28 +499,46 @@ frappe.ui.form.on("Purchase Invoice", {
 
     get_tax_template(frm) {
         frappe.provide('frappe.refererence.__ref_tax')
+        // Cache akun dipakai bersama PO/SQ/PI sepanjang sesi browser; kalau dibuat untuk
+        // company lain, buang supaya PI tidak membawa akun company yang salah
+        // ("Account ... - TML does not belong to company PT. ALAO KUNING").
+        const ref_lama = frm.doc.docstatus == 0 ? sth.ref_tax.reset_jika_beda_company(frm.doc.company) : {}
         if (Object.keys(frappe.refererence.__ref_tax).length === 0 && frm.doc.docstatus == 0) {
             if (!frm.doc.company) return
 
-            frappe.xcall("sth.custom.supplier_quotation.get_taxes_template", { "company": frm.doc.company }).then((res) => {
+            const company = frm.doc.company
+            frappe.xcall("sth.custom.supplier_quotation.get_taxes_template", { "company": company }).then((res) => {
+                // jawaban untuk company yang sudah diganti lagi: abaikan
+                if (company !== frm.doc.company) return
+                frappe.refererence.__ref_tax = {}
+                frappe.refererence.__ref_tax_company = company
                 for (const row of res) {
-                    if (frm.is_new()) {
+                    frappe.refererence.__ref_tax[row.type] = row
+                }
+
+                sth.ref_tax.ganti_akun_company(frm, ref_lama)
+
+                if (frm.is_new()) {
+                    for (const row of res) {
+                        if ((frm.doc.taxes || []).some((t) => t.account_head === row.account)) continue
                         let taxes = frm.add_child('taxes')
                         taxes.account_head = row.account
                         taxes.add_deduct_tax = "Add"
                         taxes.charge_type = "Actual"
                         frm.script_manager.trigger(taxes.doctype, taxes.name, "account_head")
                     }
-                    frappe.refererence.__ref_tax[row.type] = row
                 }
             })
         }
 
-        if (!frm._diskon_account && frm.doc.company) {
-            frappe.db.get_value("Account", { account_number: "5112999", company: frm.doc.company }, "name").then(r => {
-                if (r && r.message && r.message.name) {
-                    frm._diskon_account = r.message.name
-                }
+        // Akun diskon per company; ambil ulang kalau company berganti.
+        if (frm.doc.company && frm._diskon_account_company !== frm.doc.company) {
+            const company = frm.doc.company
+            frm._diskon_account_company = company
+            frm._diskon_account = null
+            frappe.db.get_value("Account", { account_number: "5112999", company: company }, "name").then(r => {
+                if (company !== frm.doc.company) return
+                frm._diskon_account = (r && r.message && r.message.name) || null
             })
         }
 

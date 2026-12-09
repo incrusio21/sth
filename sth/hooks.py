@@ -506,6 +506,7 @@ doc_events = {
 		"on_submit": ["sth.custom.purchase_receipt.auto_create_assets_from_pr", "sth.custom.purchase_receipt.check_receipt_notification"]
 	},
 	"Purchase Invoice": {
+		"before_validate": "sth.custom.supplier_quotation.samakan_akun_taxes_company",
 		"validate": [
 			"sth.custom.purchase_invoice.check_tanggal_kirim",
 			"sth.custom.purchase_invoice.validate_qty_against_purchase_receipt",
