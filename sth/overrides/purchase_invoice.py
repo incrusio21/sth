@@ -47,6 +47,14 @@ from sth.legal.custom.pembayaran_retensi import (
 	validate_cancel_pi_termin,
 	validate_pembayaran_retensi,
 )
+from sth.legal.custom.potongan_uang_muka_dp import (
+	DP_MARKER,
+	isi_potongan_uang_muka,
+	party_potongan,
+	set_potongan_tax_rows,
+	validate_cancel_pinv_dp,
+	validate_potongan_uang_muka,
+)
 from sth.custom.purchase_receipt import apply_item_overreceipt_allowance
 from sth.buying_sth.custom.uang_muka_po import (
 	advance_uang_muka_po,
@@ -199,6 +207,9 @@ class SthPurchaseInvoice(PurchaseInvoice):
 		self.validate_term()
 		self.set_retensi_amount()
 		self.set_retensi_tax_row()
+		validate_potongan_uang_muka(self)
+		if set_potongan_tax_rows(self):
+			self.calculate_taxes_and_totals()
 		self.set_charges_total()
 		self.set_non_voucher_base_amounts()
 		self.set_base_vat_totals()
@@ -768,6 +779,17 @@ class SthPurchaseInvoice(PurchaseInvoice):
 		)
 		self.set_grand_total_setelah_dp()
 
+	@frappe.whitelist()
+	def ambil_potongan_uang_muka(self):
+		"""Isi tabel potongan dari PINV DP Proposal yang lunas dan masih bersisa.
+
+		Baris taxes-nya ikut dibangun supaya grand total di form sudah benar;
+		DPP PPN/PPh dihitung ulang form lewat recalculate_vat_details.
+		"""
+		isi_potongan_uang_muka(self)
+		if set_potongan_tax_rows(self):
+			self.calculate_taxes_and_totals()
+
 	def update_against_document_in_jv(self):
 		"""Baris advance yang menunjuk Purchase Order tidak ikut direkonsiliasi.
 
@@ -856,6 +878,7 @@ class SthPurchaseInvoice(PurchaseInvoice):
 
 	def before_cancel(self):
 		validate_cancel_pi_termin(self)
+		validate_cancel_pinv_dp(self)
 		super().before_cancel()
 
 	def on_cancel(self):
@@ -1154,6 +1177,7 @@ class SthPurchaseInvoice(PurchaseInvoice):
 				or "__from_charges__" in (tax.description or "")
 				or "__from_pb__" in (tax.description or "")
 				or tax.description == RETENSI_MARKER
+				or tax.description == DP_MARKER
 			):
 				account_currency = get_account_currency(tax.account_head)
 
@@ -1175,6 +1199,9 @@ class SthPurchaseInvoice(PurchaseInvoice):
 				# supaya bisa ditagih/dibayar per supplier.
 				if tax.description == RETENSI_MARKER:
 					gl.update({"party_type": "Supplier", "party": self.supplier})
+				# Potongan uang muka DP mengkredit akun yang didebit PINV DP.
+				if tax.description == DP_MARKER:
+					gl.update(party_potongan(self, tax))
 
 				gl_entries.append(self.get_gl_dict(gl, account_currency, item=tax))
 			# accumulate valuation tax
@@ -1323,7 +1350,8 @@ class SthPurchaseInvoice(PurchaseInvoice):
 				or "__from_ppn__" in (tax.description or "")
 				or "__from_charges__" in (tax.description or "")
 				or "__from_pb__" in (tax.description or "")
-				or tax.description == RETENSI_MARKER):
+				or tax.description == RETENSI_MARKER
+				or tax.description == DP_MARKER):
 
 				total_charges_pp += flt(tax.tax_amount) * conversion_rate
 				total_charges_txn += flt(tax.tax_amount)

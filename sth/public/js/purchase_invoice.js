@@ -237,6 +237,8 @@ frappe.ui.form.on("Purchase Invoice", {
                 }, __("Get Items From"));
         }
 
+        setup_potongan_uang_muka(frm);
+
         // Isi PI pembayaran retensi ditentukan server dari tabel retensi_invoice.
         if (frm.doc.pembayaran_retensi) {
             frm.set_df_property("items", "read_only", 1)
@@ -976,17 +978,22 @@ const TAX_ROW_FIELDS = ["account_head", "charge_type", "add_deduct_tax", "catego
 // yang dicentang pph dikurangi retensi bagiannya sendiri.
 // PPN dan PPh tidak dikenakan pada charges (materai dsb.), jadi total charges
 // dikeluarkan dari dasar pajak walau ikut di sub total.
+// Potongan uang muka DP juga dikeluarkan: PPN/PPh bagian DP sudah dikenakan di
+// PINV DP. Untuk PPh item yang dicentang, potongannya dibagi sebanding nilai item.
 function base_vat(frm, parentfield) {
     const retensi = flt(frm.doc.retensi) / 100;
+    const potongan_dp = flt(frm.doc.total_potongan_uang_muka);
     if (parentfield === "pph_lainnya") {
         const dicentang = (frm.doc.items || []).filter((r) => r.pph);
         if (dicentang.length) {
             const total = dicentang.reduce((total, r) => total + flt(r.amount), 0);
-            return total - total * retensi;
+            const total_items = (frm.doc.items || []).reduce((sum, r) => sum + flt(r.amount), 0);
+            const potongan = total_items ? potongan_dp * total / total_items : 0;
+            return total - total * retensi - potongan;
         }
-        return flt(frm.doc.sub_total) - total_charges_dasar_pajak(frm) - retensi_dasar_pajak(frm);
+        return flt(frm.doc.sub_total) - total_charges_dasar_pajak(frm) - retensi_dasar_pajak(frm) - potongan_dp;
     }
-    return flt(frm.doc.sub_total) - total_charges_dasar_pajak(frm) - flt(frm.doc.jumlah_diskon) - retensi_dasar_pajak(frm);
+    return flt(frm.doc.sub_total) - total_charges_dasar_pajak(frm) - flt(frm.doc.jumlah_diskon) - retensi_dasar_pajak(frm) - potongan_dp;
 }
 
 function total_charges_dasar_pajak(frm) {
@@ -1011,6 +1018,7 @@ function sync_to_taxes(frm) {
         ...build_ppn_tax_rows(frm),
         ...build_ref_tax_rows(frm),
         ...build_retensi_tax_rows(frm),
+        ...build_dp_tax_rows(frm),
     ];
 
     // Menyamakan taxes lama vs baru dulu sebelum menyentuh frm.doc.taxes.
@@ -1048,6 +1056,69 @@ function build_retensi_tax_rows(frm) {
         description: RETENSI_MARKER,
     }]
 }
+
+const DP_MARKER = "__from_uang_muka_dp__";
+
+// Potongan uang muka DP: satu baris minus per akun uang muka, mengkredit akun
+// yang didebit PINV DP. Sama dengan set_potongan_tax_rows di
+// legal/custom/potongan_uang_muka_dp.py.
+function build_dp_tax_rows(frm) {
+    const per_akun = {};
+    for (const row of frm.doc.potongan_uang_muka || []) {
+        if (!flt(row.potongan) || !row.akun_uang_muka) continue;
+        per_akun[row.akun_uang_muka] = flt(per_akun[row.akun_uang_muka]) + flt(row.potongan);
+    }
+
+    return Object.entries(per_akun).map(([akun, jumlah]) => ({
+        charge_type: "Actual",
+        category: "Total",
+        account_head: akun,
+        tax_amount: -flt(jumlah, precision("total_potongan_uang_muka", frm.doc)),
+        add_deduct_tax: "Add",
+        description: DP_MARKER,
+    }));
+}
+
+function setup_potongan_uang_muka(frm) {
+    const grid = frm.fields_dict.potongan_uang_muka?.grid;
+    if (!grid) return;
+
+    grid.cannot_add_rows = true;
+    grid.wrapper.find(".grid-add-row").hide();
+    grid.clear_custom_buttons?.();
+    if (frm.doc.docstatus !== 0) return;
+
+    grid.add_custom_button(__("Ambil Uang Muka DP"), () => {
+        frm.call({ method: "ambil_potongan_uang_muka", doc: frm.doc, freeze: true }).then(() => {
+            frm.refresh_fields();
+            frm.trigger("recalculate_vat_details");
+            if (!(frm.doc.potongan_uang_muka || []).length) {
+                frappe.show_alert({ message: __("Tidak ada uang muka DP lunas yang bisa dipotong."), indicator: "orange" });
+            }
+        });
+    });
+}
+
+function hitung_total_potongan_uang_muka(frm) {
+    const total = (frm.doc.potongan_uang_muka || []).reduce((sum, r) => sum + flt(r.potongan), 0);
+    frm.set_value("total_potongan_uang_muka", flt(total, precision("total_potongan_uang_muka", frm.doc)));
+    frm.trigger("recalculate_vat_details");
+}
+
+frappe.ui.form.on("Potongan Uang Muka Purchase Invoice", {
+    potongan(frm, cdt, cdn) {
+        const row = locals[cdt][cdn];
+        if (flt(row.potongan) > flt(row.sisa_dp)) {
+            frappe.model.set_value(cdt, cdn, "potongan", flt(row.sisa_dp));
+            frappe.show_alert({ message: __("Potongan dibatasi sisa DP."), indicator: "orange" });
+            return;
+        }
+        hitung_total_potongan_uang_muka(frm);
+    },
+    potongan_uang_muka_remove(frm) {
+        hitung_total_potongan_uang_muka(frm);
+    },
+});
 
 function build_diskon_tax_rows(frm) {
     const jumlah_diskon = frm.doc.jumlah_diskon || 0

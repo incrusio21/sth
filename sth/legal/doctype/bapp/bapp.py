@@ -4,6 +4,7 @@
 from sth.custom import method_ambil_account
 from sth.legal import get_legal_settings
 from sth.legal.custom.tax_validation import set_pajak_purchase_invoice
+from sth.legal.custom.potongan_uang_muka_dp import siapkan_potongan_saat_mapping
 
 import frappe
 from frappe import _, throw
@@ -1156,6 +1157,8 @@ def make_purchase_invoice(source_name, target_doc=None, args=None, selected_item
 			doc.run_method("onload")
 			doc.run_method("set_missing_values")
 
+			# Uang muka DP Proposal dipotong dulu supaya ikut keluar dari DPP pajak
+			siapkan_potongan_saat_mapping(doc)
 			set_pajak_purchase_invoice(source, doc)
 
 			doc.run_method("calculate_taxes_and_totals")
@@ -1277,6 +1280,11 @@ def make_purchase_invoice(source_name, target_doc=None, args=None, selected_item
 		frappe.flags.args = frappe._dict({"term": doc.term_detail})
 		doclist = get_mapped_purchase_invoice(doc.proposal, target_doc, lewati_izin_sumber=True)
 		doclist.document_no = source_name
+		# Dipetakan dari Proposal, jadi termin BAPP tidak ikut terbawa. Tanpanya
+		# PINV DP tidak dikenali sebagai DP: itemnya dijurnal ke Hutang Usaha,
+		# bukan ke akun Uang Muka, dan tidak bisa dipotong di termin berikutnya.
+		if doc.termin and frappe.db.exists("Termin", doc.termin):
+			doclist.termin = doc.termin
 
 		doclist.credit_to = method_ambil_account.ambil_proposal_hutang_invoice(doc.proposal, doc.company)							
 		return doclist

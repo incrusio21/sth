@@ -82,7 +82,7 @@ def set_pajak_purchase_invoice(source, target):
 		})
 
 	# Dasar pengenaan sama dengan base_vat di purchase_invoice.js: sub total
-	# dikurangi retensi (%) dari total item.
+	# dikurangi retensi (%) dari total item dan potongan uang muka DP.
 	# PPN dan PPh tidak dikenakan pada charges (materai dsb.).
 	total_items = sum(flt(d.amount) for d in target.get("items"))
 	total_charges = sum(flt(d.total) for d in target.get("charges_purchase_invoice"))
@@ -92,10 +92,13 @@ def set_pajak_purchase_invoice(source, target):
 		- sum(flt(d.amount) for d in target.get("purchase_invoice_pengeluaran_barang"))
 	)
 	retensi = flt(total_items * flt(target.get("retensi")) / 100, target.precision("retensi_amount"))
+	# Potongan uang muka DP juga keluar dari dasar pajak: PPN/PPh bagian DP
+	# sudah dikenakan di PINV DP (legal/custom/potongan_uang_muka_dp.py).
+	potongan_dp = flt(target.get("total_potongan_uang_muka"))
 	for d in target.get("ppn"):
-		d.amount = flt((sub_total - total_charges - flt(target.jumlah_diskon) - retensi) * flt(d.percentage) / 100, d.precision("amount"))
+		d.amount = flt((sub_total - total_charges - flt(target.jumlah_diskon) - retensi - potongan_dp) * flt(d.percentage) / 100, d.precision("amount"))
 	for d in target.get("pph_lainnya"):
-		d.amount = flt((sub_total - total_charges - retensi) * flt(d.percentage) / 100, d.precision("amount"))
+		d.amount = flt((sub_total - total_charges - retensi - potongan_dp) * flt(d.percentage) / 100, d.precision("amount"))
 
 	target.total_ppn = sum(flt(d.amount) for d in target.get("ppn"))
 	target.total_pph_lainnya = sum(flt(d.amount) for d in target.get("pph_lainnya"))
