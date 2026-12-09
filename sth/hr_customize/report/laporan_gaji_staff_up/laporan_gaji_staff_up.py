@@ -436,7 +436,7 @@ def get_data(filters):
 						SUM(CASE WHEN sd.salary_component LIKE '%%gaji pokok%%' THEN sd.amount ELSE 0 END) as gaji_pokok,
 
 						SUM(CASE WHEN sd.salary_component LIKE '%%daerah%%' THEN sd.amount ELSE 0 END) as uang_daerah,
-						SUM(CASE WHEN sd.salary_component = 'Tunjangan Perumahan' THEN sd.amount ELSE 0 END) as uang_perumahan,
+						SUM(CASE WHEN sd.salary_component LIKE '%%perumahan%%' THEN sd.amount ELSE 0 END) as uang_perumahan,
 						SUM(CASE WHEN sd.salary_component = 'Tunjangan Transportasi' THEN sd.amount ELSE 0 END) as uang_transport,
 						SUM(CASE WHEN sd.salary_component = 'Tunjangan Makan' THEN sd.amount ELSE 0 END) as uang_makan,
 						SUM(CASE WHEN sd.salary_component = 'Subsidi Perawatan Kendaraan' THEN sd.amount ELSE 0 END) as premi_perawatan_kendaraan,
