@@ -1486,7 +1486,7 @@ POLA_NOMINAL_NOTE = re.compile(r"^\s*(?:(?:Rp|IDR)\.?\s?)?-?\d(?:[\d.,]*\d)?")
 
 
 def set_note_from_purchase_invoice(doc, method=None):
-	"""Keterangan berisi nama barang tiap Purchase Invoice di references, diisi saat save.
+	"""Keterangan berisi Keterangan (atau nama barang) tiap Purchase Invoice di references, diisi saat save.
 
 	Pengisian di form (reference_name) dan di get_payment_entry tidak jalan untuk PE
 	yang references-nya diisi lewat Get Outstanding Invoices, upload, atau API.
@@ -1516,9 +1516,17 @@ def set_note_from_purchase_invoice(doc, method=None):
 		if nama and nama not in daftar:
 			daftar.append(nama)
 
-	baris_invoice = {
-		inv: "{0}: {1}".format(inv, ", ".join(nama_barang[inv])) for inv in invoices if nama_barang.get(inv)
-	}
+	keterangan_invoice = dict(
+		frappe.get_all(
+			"Purchase Invoice", filters={"name": ["in", invoices]}, fields=["name", "keterangan"], as_list=True
+		)
+	)
+
+	baris_invoice = {}
+	for inv in invoices:
+		isi = isi_note_purchase_invoice(keterangan_invoice.get(inv), nama_barang.get(inv))
+		if isi:
+			baris_invoice[inv] = "{0}: {1}".format(inv, isi)
 	if not baris_invoice:
 		return
 
@@ -1529,6 +1537,19 @@ def set_note_from_purchase_invoice(doc, method=None):
 
 	baris_note.extend(baris_invoice.values())
 	doc.note = "\n".join(baris_note)
+
+
+def isi_note_purchase_invoice(keterangan, nama_barang):
+	"""Isi baris "PINV: ..." di Keterangan PV: Keterangan invoice kalau diisi, nama barang kalau kosong.
+
+	Keterangan invoice dirapatkan jadi satu baris, karena baris note dicocokkan ulang
+	lewat awalan "PINV: " tiap save; enter di dalamnya akan memecah baris invoice itu.
+	"""
+	keterangan = " ".join((keterangan or "").split())
+	if keterangan:
+		return keterangan
+
+	return ", ".join(nama_barang or [])
 
 
 def sync_note_nama_barang(doc, method=None):

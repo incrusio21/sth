@@ -57,7 +57,11 @@ frappe.ui.form.on("Harga Beli TBS", {
 
 		frm.events.load_price_history(frm);
 
-		frm.set_value('tanggal', frappe.datetime.get_today());
+		// Tanggal hanya isian default, jangan menandai form belum disimpan
+		if (frm.doc.tanggal !== frappe.datetime.get_today()) {
+			frm.doc.tanggal = frappe.datetime.get_today();
+			frm.refresh_field("tanggal");
+		}
 
 		const grid = frm.fields_dict.price_change_history.grid;
 
@@ -159,6 +163,10 @@ frappe.ui.form.on("Harga Beli TBS", {
 				uom: frm.doc.uom
 			},
 			callback(r) {
+				// Tabel ini cerminan Item Price Ledger TBS. add_child menandai form dirty,
+				// jadi status bersih dikembalikan kalau sebelum dimuat ulang form sudah tersimpan.
+				const was_dirty = frm.is_dirty();
+
 				frm.clear_table("price_change_history");
 
 				(r.message || []).forEach(row => {
@@ -180,6 +188,11 @@ frappe.ui.form.on("Harga Beli TBS", {
 				frm.refresh_field("price_change_history");
 
 				setup_price_change_history_grid(frm);
+
+				if (!was_dirty && frm.is_dirty()) {
+					frm.doc.__unsaved = 0;
+					frm.refresh_header();
+				}
 			}
 		});
 	},

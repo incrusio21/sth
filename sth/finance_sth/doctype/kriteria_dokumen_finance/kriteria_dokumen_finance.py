@@ -128,11 +128,20 @@ def cek_mandatory_document(self):
 		.for_update()
 	).run(as_dict=1)		
 
+	kriteria = frappe._dict(
+		frappe.get_all("Kriteria Satuan Dokumen Finance", 
+			filters={"parent": self.doctype, "mandatory": 1}, 
+			fields=["rincian_dokumen_finance", "mandatory_condition"],
+			as_list=1
+		)
+	)
+
 	msg_document = []
 	for d in missing_documents:
-		if d.mandatory_condition:
+		mandatory_condition = kriteria.get(d.rincian_dokumen_finance) or ""
+		if mandatory_condition:
 			condition_result = frappe.safe_eval(
-				d.mandatory_condition,
+				mandatory_condition,
 				None,
 				{"doc": self}
 			)
@@ -269,7 +278,7 @@ def get_criteria(voucher_type, voucher_no, doucment_type=None, only_kriteria=Fal
 			.on(parent.name == child.parent)
 			.select(
 				child.rincian_dokumen_finance,
-				child.mandatory,
+				child.mandatory, child.mandatory_condition
 			)
 			.where(
 				(parent.dokumen_finance == voucher_type)
@@ -284,7 +293,7 @@ def get_criteria(voucher_type, voucher_no, doucment_type=None, only_kriteria=Fal
 	else:
 		kriteria = frappe.get_all("Kriteria Upload Dokumen Finance", 
 			filters={"parent": kriteria_doc}, 
-			fields=["name", "rincian_dokumen_finance", "upload_file", "mandatory"],
+			fields=["name", "rincian_dokumen_finance", "upload_file", "mandatory", "mandatory_condition"],
 			order_by="idx"
 		)
 

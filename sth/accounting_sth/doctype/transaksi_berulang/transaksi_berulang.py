@@ -496,6 +496,15 @@ def _validate(doc) -> None:
 		"jurnal_debit" : "Jurnal Debit (COA)",
 		"jurnal_kredit": "Jurnal Kredit (COA)",
 	}
+	if doc.tarik_purchase_invoice and frappe.db.get_value(
+		"Purchase Invoice", doc.tarik_purchase_invoice, "docstatus"
+	) != 1:
+		frappe.throw(
+			f"Purchase Invoice <b>{doc.tarik_purchase_invoice}</b> belum submitted. "
+			"Hanya PINV yang sudah submitted yang bisa ditarik.",
+			title="Validasi Gagal",
+		)
+
 	missing = [label for field, label in required.items() if not doc.get(field)]
 	if doc.jenis_transaksi != "LEASING":
 
@@ -751,7 +760,7 @@ def purchase_invoice_query(doctype, txt, searchfield, start, page_len, filters):
 	else:
 		exclude = list(used_count)
 
-	pi_filters = [["docstatus", "<", 2]]
+	pi_filters = [["docstatus", "=", 1]]
 	if filters.get("supplier"):
 		pi_filters.append(["supplier", "=", filters.supplier])
 	if jenis in ("SEWA", "ASURANSI", "LEASING"):
@@ -777,3 +786,24 @@ def purchase_invoice_query(doctype, txt, searchfield, start, page_len, filters):
 		limit_page_length=page_len,
 		as_list=True,
 	)
+
+
+@frappe.whitelist()
+def get_akun_hutang_leasing(purchase_invoice, company):
+	"""Akun Hutang Leasing supplier PINV untuk company ini (Supplier → hutang_leasing_procurement_settings).
+
+	Dulu dibaca di client dengan frappe.db.get_list langsung ke child table tanpa
+	parent doctype, yang selalu ditolak Frappe ("not a valid parent DocType").
+	"""
+	frappe.has_permission("Purchase Invoice", "read", purchase_invoice, throw=True)
+
+	supplier = frappe.db.get_value("Purchase Invoice", purchase_invoice, "supplier")
+	if not supplier:
+		return {"supplier": None, "account": None}
+
+	account = frappe.db.get_value(
+		"Hutang Leasing Procurement Settings",
+		{"parenttype": "Supplier", "parent": supplier, "company": company},
+		"account",
+	)
+	return {"supplier": supplier, "account": account}

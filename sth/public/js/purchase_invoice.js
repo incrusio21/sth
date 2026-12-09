@@ -659,6 +659,11 @@ frappe.ui.form.on("Purchase Invoice", {
         // ran; frappe.model.set_value then fired *after* save and marked
         // the form dirty again, which made submit keep asking to save in
         // a loop.
+        // Non Voucher Match dilewati: akun item diisi dari kolom COA tabel
+        // Non Voucher Match (process_non_voucher_entries di validate), jadi
+        // tidak boleh dipaksa ke 1156099.
+        if (frm.doc.voucher_type === 'Non Voucher Match') return;
+
         const r = await frappe.db.get_value('Account',
             { account_number: '1156099', company: frm.doc.company },
             'name'

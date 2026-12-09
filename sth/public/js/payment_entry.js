@@ -937,7 +937,7 @@ function allocate_outstanding_amount(frm, cdt, cdn) {
 	});
 }
 
-// Keterangan diisi ulang dari nama barang tiap Purchase Invoice yang direferensikan,
+// Keterangan diisi ulang dari Keterangan (atau nama barang kalau kosong) tiap Purchase Invoice yang direferensikan,
 // satu baris per invoice, jadi menambah/mengganti/menghapus invoice selalu menghasilkan
 // keterangan yang konsisten.
 async function set_note_from_purchase_invoice(frm) {
@@ -969,8 +969,13 @@ async function set_note_from_purchase_invoice(frm) {
 			}
 		}
 
-		if (item_names.length) {
-			lines.push(`${invoice}: ${item_names.join(", ")}`);
+		// Keterangan invoice didahulukan; dirapatkan jadi satu baris supaya baris
+		// "PINV: ..." tetap bisa dicocokkan ulang saat save (set_note_from_purchase_invoice)
+		const keterangan = (pinv.keterangan || "").split(/\s+/).filter(Boolean).join(" ");
+		const isi = keterangan || item_names.join(", ");
+
+		if (isi) {
+			lines.push(`${invoice}: ${isi}`);
 		}
 	}
 
