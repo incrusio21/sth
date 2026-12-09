@@ -1084,7 +1084,37 @@ def total_realisasi_lain(no_pdo, tipe_pdo, penerima, exclude_pe):
 
 	Yang dijumlahkan total per baris, bukan paid_amount milik PE-nya: satu PE
 	bisa memuat banyak baris untuk PDO maupun penerima yang berbeda-beda.
+
+	Untuk Bahan Bakar `penerima` di sini berisi pengguna (lihat kunci_pengguna):
+	dicocokkan ke item_barang, dan baris lama tanpa item_barang lewat penerimanya.
 	"""
+	if tipe_pdo == "Bahan Bakar":
+		from sth.finance_sth.doctype.permintaan_dana_operasional.permintaan_dana_operasional import cari_employee
+
+		hasil = frappe.db.sql("""
+			select coalesce(sum(baris.total), 0)
+			from `tabPayment Voucher Kas PDO` baris
+			inner join `tabPayment Entry` pe on pe.name = baris.parent
+			where baris.parenttype = 'Payment Entry'
+				and baris.no_pdo = %(no_pdo)s
+				and baris.tipe_pdo = %(tipe)s
+				and (
+					baris.item_barang = %(pengguna)s
+					or (coalesce(baris.item_barang, '') = ''
+						and baris.penerima in %(penerima)s)
+				)
+				and pe.docstatus = 1
+				and pe.name != %(exclude)s
+		""", {
+			"no_pdo": no_pdo,
+			"tipe": tipe_pdo,
+			"pengguna": penerima,
+			"penerima": tuple({penerima, cari_employee(penerima) or penerima}),
+			"exclude": exclude_pe or "",
+		})
+
+		return flt(hasil[0][0]) if hasil else 0
+
 	hasil = frappe.db.sql("""
 		select coalesce(sum(baris.total), 0)
 		from `tabPayment Voucher Kas PDO` baris
@@ -1127,17 +1157,33 @@ def kelompokkan_baris_pdo(doc, hanya_dari_pdo=False):
 		if hanya_dari_pdo and not row.pdo_child_name:
 			continue
 
-		if not (row.no_pdo and row.penerima):
+		pengguna = kunci_pengguna(row)
+		if not (row.no_pdo and pengguna):
 			# Baris gabungan per nama barang yang penerimanya lebih dari satu.
 			# Plafon di PDO disimpan per pegawai, jadi baris begini tidak punya
 			# pembanding — memaksakannya menghasilkan plafon 0 dan peringatan
 			# "melebihi batas" yang selalu keliru.
 			continue
 
-		kunci = (row.no_pdo, row.tipe_pdo, row.penerima)
+		kunci = (row.no_pdo, row.tipe_pdo, pengguna)
 		per_penerima[kunci] = per_penerima.get(kunci, 0) + flt(row.total)
 
 	return per_penerima
+
+
+def kunci_pengguna(row):
+	"""Pengguna di PDO yang plafonnya dipakai baris PV ini.
+
+	Bahan Bakar ditarik per Pengguna List Bahan Bakar dan pengguna itu tersimpan
+	di item_barang. Penerima uangnya bisa orang lain: jatah BKO KOREM, misalnya,
+	diterimakan lewat seorang staf yang juga punya baris Tunjangan BBM sendiri.
+	Mencocokkan lewat penerima membuat plafon staf itu yang terbaca, tidak sama
+	dengan Total Plafon PDO di form yang mencocokkan lewat item_barang.
+	"""
+	if row.tipe_pdo == "Bahan Bakar" and row.item_barang:
+		return row.item_barang
+
+	return row.penerima
 
 
 def validate_payment_voucher_kas_pdo(doc, method=None):
@@ -1159,14 +1205,18 @@ def validate_payment_voucher_kas_pdo(doc, method=None):
 		if flt(total_keseluruhan, 2) <= flt(total_harga_pdo, 2):
 			continue
 
+		# Kunci Bahan Bakar berisi nama pengguna di PDO (lihat kunci_pengguna),
+		# kecuali baris lama yang masih memakai ID Employee penerima.
+		label = "penerima" if frappe.db.exists("Employee", penerima) else "pengguna"
+		# frappe.format Currency sudah membawa simbol "Rp".
 		frappe.msgprint(
-			f"Total pembayaran untuk penerima <b>{penerima}</b> "
+			f"Total pembayaran untuk {label} <b>{penerima}</b> "
 			f"pada PDO <b>{no_pdo}</b> ({tipe_pdo}) "
 			f"melebihi batas yang ditentukan.<br>"
-			f"Total PDO: <b>Rp {frappe.format(total_harga_pdo, 'Currency')}</b><br>"
-			f"Sudah dibayar: <b>Rp {frappe.format(total_sudah_dibayar, 'Currency')}</b><br>"
-			f"Akan dibayar sekarang: <b>Rp {frappe.format(total_doc_ini, 'Currency')}</b><br>"
-			f"Akan masuk ke non PDO sejumlah: <b>Rp {frappe.format(total_keseluruhan - total_harga_pdo, 'Currency')}</b><br>"
+			f"Total PDO: <b>{frappe.format(total_harga_pdo, 'Currency')}</b><br>"
+			f"Sudah dibayar: <b>{frappe.format(total_sudah_dibayar, 'Currency')}</b><br>"
+			f"Akan dibayar sekarang: <b>{frappe.format(total_doc_ini, 'Currency')}</b><br>"
+			f"Akan masuk ke non PDO sejumlah: <b>{frappe.format(total_keseluruhan - total_harga_pdo, 'Currency')}</b><br>"
 		)
 
 
