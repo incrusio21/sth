@@ -44,7 +44,11 @@ frappe.ui.form.on("Leave Application", {
 
 			frm.set_query("leave_type", function () {
 				return {
-					filters: [["leave_type_name", "in", allowed_leave_types]],
+					filters: [
+						["leave_type_name", "in", allowed_leave_types],
+						// Leave Type nonaktif tidak bisa dipilih lagi.
+						["disabled", "=", 0],
+					],
 				};
 			});
 		}

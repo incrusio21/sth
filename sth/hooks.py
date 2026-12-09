@@ -57,6 +57,9 @@ doctype_js = {
 	"Item Price": "public/js/item_price.js",
 	"Loan": "hr_customize/custom/loan.js",
 	"Leave Application": "public/js/leave_application.js",
+	"Leave Allocation": "public/js/leave_type_aktif.js",
+	"Compensatory Leave Request": "public/js/leave_type_aktif.js",
+	"Leave Policy": "public/js/leave_type_aktif.js",
 	"Material Request": "public/js/material_request.js",
 	"Payroll Entry": ["hr_customize/custom/payroll_entry.js", "public/js/pembayaran_payroll.js"],
 	# "Payment Entry": ["hr_customize/custom/payment_entry.js",
@@ -374,7 +377,18 @@ doc_events = {
 	"Leave Type": {
 		"on_change": "sth.hr_customize.custom.leave_type.clear_cache"
 	},
+	# Leave Type bercentang Disabled tidak boleh dipakai di dokumen baru.
+	"Leave Application": {
+		"validate": "sth.hr_customize.custom.leave_type.validate_leave_type_aktif"
+	},
+	"Leave Allocation": {
+		"validate": "sth.hr_customize.custom.leave_type.validate_leave_type_aktif"
+	},
+	"Compensatory Leave Request": {
+		"validate": "sth.hr_customize.custom.leave_type.validate_leave_type_aktif"
+	},
 	"Leave Policy": {
+		"validate": "sth.hr_customize.custom.leave_type.validate_leave_policy_aktif",
 		"on_submit": "sth.hr_customize.custom.leave_policy.create_annual_leave_allocations"
 	},
 	"Loan": {
