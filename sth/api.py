@@ -1,6 +1,6 @@
 import frappe,json
-from frappe.utils import now,flt,cint,today
-from erpnext.buying.doctype.request_for_quotation.request_for_quotation import make_supplier_quotation_from_rfq
+from frappe.utils import now,flt,cint,today,getdate,date_diff 
+from sth.custom.request_for_quotation import make_supplier_quotation_from_rfq
 from erpnext.stock.get_item_details import get_item_details
 from sth.utils import decrypt
 from sth.custom.supplier_quotation import get_taxes_template,close_status_another_sq,close_rfq
@@ -8,6 +8,8 @@ from sth.finance_sth.custom.cek_kriteria_upload_pe import get_bapp_links
 
 @frappe.whitelist(allow_guest=True)
 def create_sq():
+	frappe.session.user = frappe.get_single_value("Procurement Settings","user_for_supplier")
+
 	data = frappe.form_dict
 	invalidMessage = validate_request(data)
 	if invalidMessage: 
@@ -26,14 +28,17 @@ def create_sq():
 	rfq_name = decrypt(data.get("rfq"))
 	items_data = json.loads(data.get("items"))
 
-	doc_sq = make_supplier_quotation_from_rfq(rfq_name,for_supplier=data.get("supplier"))
+	doc_sq = frappe.new_doc("Supplier Quotation")
+	doc_sq.supplier = data.get('supplier')
+
 	doc_sq.custom_file_upload = f"/private/files/{data.file_url}"
 	doc_sq.valid_till = data.get('valid_date')
 	doc_sq.syarat_pembayaran = data.get("syarat_pembayaran")
 	# doc_sq.custom_required_by = data.get('estimated_date')
+	doc_sq.lokasi_pengiriman = data.get('lokasi_pengiriman')
 	doc_sq.alamat = frappe.db.get_value("Unit",doc_sq.lokasi_pengiriman,"address")
-	doc_sq.custom_material_request = doc_sq.items[0].material_request
-	doc_sq.items = []
+	doc_sq.currency = "IDR"
+	doc_sq.conversion_rate = 1
 
 	doc_sq.append("upload_file_penawaran",{
 		"file_upload": f"/private/files/{data.file_url}"
@@ -78,10 +83,14 @@ def create_sq():
 
 	doc_sq.apply_discount_on = "Net Total"
 	doc_sq.additional_discount_percentage = flt(charges_and_discount.get('discount'))
+
+	doc_sq.custom_material_request = doc_sq.items[0].material_request
+	doc_sq.run_method("set_missing_values")
+	doc_sq.run_method("calculate_taxes_and_totals")
 	
-	doc_sq.insert(ignore_mandatory=True)
+	doc_sq.insert(ignore_permissions=True,ignore_mandatory=True)
 	frappe.db.set_value(doc_sq.doctype,doc_sq.name,"workflow_state","Need To Compare")
-	frappe.db.commit()
+	# frappe.db.commit()
 	return {
 		"doctype": doc_sq.doctype,
 		"docname": doc_sq.name,
@@ -101,6 +110,10 @@ def validate_request(data):
 
 	if flt(data.get("gt_value")) == 0:
 		message.append("Grand total harus lebih besar dari 0")
+
+	if date_diff(getdate(data.get('valid_date')), today()) < 0 :
+		message.append("Valid date tidak boleh kurang dari hari ini")
+
 
 	items_data = json.loads(data.get("items"))
 

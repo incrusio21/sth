@@ -680,6 +680,47 @@ frappe.ui.form.on("Payment Entry", {
 	},
 });
 
+// Pembayaran BPJS dari Daftar BPJS: rincian memakai tabel yang sama dengan
+// pembayaran Payroll Entry, isinya dari sth.hr_customize.pembayaran_bpjs.
+frappe.ui.form.on("Payment Entry", {
+	setup(frm) {
+		frm.set_query("no_daftar_bpjs", () => ({
+			filters: Object.assign({ docstatus: 1 }, frm.doc.company ? { pt: frm.doc.company } : {}),
+		}));
+	},
+
+	no_daftar_bpjs(frm) {
+		if (frm.doc.tipe_transfer !== "Daftar BPJS") return;
+		if (!frm.doc.no_daftar_bpjs) {
+			frm.clear_table("rincian_payroll");
+			frm.refresh_field("rincian_payroll");
+			sth.pembayaran_payroll.hitung_total(frm);
+			return;
+		}
+		sth.pembayaran_payroll.isi_daftar_bpjs(frm);
+	},
+
+	refresh(frm) {
+		if (frm.doc.tipe_transfer !== "Daftar BPJS") return;
+
+		// Baris hanya lahir dari Daftar BPJS, supaya akunnya pasti cocok.
+		frm.set_df_property("rincian_payroll", "cannot_add_rows", true);
+
+		if (frm.doc.docstatus === 0 && frm.doc.no_daftar_bpjs) {
+			frm.add_custom_button(__("Ambil Ulang Tagihan BPJS"), () => {
+				sth.pembayaran_payroll.isi_daftar_bpjs(frm);
+			}, __("BPJS"));
+		}
+
+		// Dokumen baru dari tombol di Daftar BPJS datang tanpa rincian.
+		if (frm.is_new() && frm.doc.no_daftar_bpjs && !(frm.doc.rincian_payroll || []).length
+			&& !frm.__tagihan_bpjs_ditawarkan) {
+			frm.__tagihan_bpjs_ditawarkan = true;
+			sth.pembayaran_payroll.isi_daftar_bpjs(frm);
+		}
+	},
+});
+
 frappe.ui.form.on("Payment Entry Payroll", {
 	amount(frm) {
 		sth.pembayaran_payroll.hitung_total(frm);
@@ -896,7 +937,7 @@ function allocate_outstanding_amount(frm, cdt, cdn) {
 	});
 }
 
-// Keterangan diisi ulang dari nama barang tiap Purchase Invoice yang direferensikan,
+// Keterangan diisi ulang dari Keterangan (atau nama barang kalau kosong) tiap Purchase Invoice yang direferensikan,
 // satu baris per invoice, jadi menambah/mengganti/menghapus invoice selalu menghasilkan
 // keterangan yang konsisten.
 async function set_note_from_purchase_invoice(frm) {
@@ -928,8 +969,13 @@ async function set_note_from_purchase_invoice(frm) {
 			}
 		}
 
-		if (item_names.length) {
-			lines.push(`${invoice}: ${item_names.join(", ")}`);
+		// Keterangan invoice didahulukan; dirapatkan jadi satu baris supaya baris
+		// "PINV: ..." tetap bisa dicocokkan ulang saat save (set_note_from_purchase_invoice)
+		const keterangan = (pinv.keterangan || "").split(/\s+/).filter(Boolean).join(" ");
+		const isi = keterangan || item_names.join(", ");
+
+		if (isi) {
+			lines.push(`${invoice}: ${isi}`);
 		}
 	}
 
@@ -1529,7 +1575,7 @@ async function set_ft_service(frm) {
 		frm.set_value(
 			'ft_service',
 			from_bank !== to_bank
-				? 'Online Domestic Transfer'
+				? 'BI FAST by Account Number'
 				: 'InHouse Transfer'
 		);
 
@@ -1768,6 +1814,7 @@ function apply_account(frm, account) {
 
     const is_paid_from_transfer = [
         "Payroll Entry",
+        "Daftar BPJS",
         "Realisasi PDO",
         "PDO",
         "Dividen Sent",

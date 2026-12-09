@@ -1,14 +1,16 @@
 {
  "actions": [],
  "allow_rename": 1,
- "creation": "2025-11-27 11:42:19.275436",
+ "creation": "2025-12-23 16:28:27.578286",
  "doctype": "DocType",
  "editable_grid": 1,
  "engine": "InnoDB",
  "field_order": [
   "rincian_dokumen_finance",
   "mandatory",
-  "aktif"
+  "aktif",
+  "column_break_qamu",
+  "mandatory_condition"
  ],
  "fields": [
   {
@@ -34,20 +36,30 @@
    "fieldtype": "Check",
    "in_list_view": 1,
    "label": "Mandatory"
+  },
+  {
+   "fieldname": "column_break_qamu",
+   "fieldtype": "Column Break"
+  },
+  {
+   "depends_on": "eval:doc.mandatory",
+   "fieldname": "mandatory_condition",
+   "fieldtype": "Code",
+   "label": "Mandatory Condition",
+   "options": "Python"
   }
  ],
  "grid_page_length": 50,
  "index_web_pages_for_search": 1,
  "istable": 1,
  "links": [],
- "modified": "2025-12-23 16:27:17.573820",
+ "modified": "2026-12-03 17:12:31.361257",
  "modified_by": "Administrator",
  "module": "Finance STH",
  "name": "Kriteria Satuan Dokumen Finance",
  "owner": "Administrator",
  "permissions": [],
  "row_format": "Dynamic",
- "rows_threshold_for_grid_search": 20,
  "sort_field": "modified",
  "sort_order": "DESC",
  "states": []

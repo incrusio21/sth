@@ -496,6 +496,15 @@ def _validate(doc) -> None:
 		"jurnal_debit" : "Jurnal Debit (COA)",
 		"jurnal_kredit": "Jurnal Kredit (COA)",
 	}
+	if doc.tarik_purchase_invoice and frappe.db.get_value(
+		"Purchase Invoice", doc.tarik_purchase_invoice, "docstatus"
+	) != 1:
+		frappe.throw(
+			f"Purchase Invoice <b>{doc.tarik_purchase_invoice}</b> belum submitted. "
+			"Hanya PINV yang sudah submitted yang bisa ditarik.",
+			title="Validasi Gagal",
+		)
+
 	missing = [label for field, label in required.items() if not doc.get(field)]
 	if doc.jenis_transaksi != "LEASING":
 
@@ -704,3 +713,97 @@ def _cancel_linked_pe_leasing(doc) -> None:
 				pe_doc.delete()
 		except frappe.DoesNotExistError:
 			pass
+
+
+# ─────────────────────────────────────────────────────────────────────────────
+# Query field Tarik Purchase Invoice
+# ─────────────────────────────────────────────────────────────────────────────
+
+@frappe.whitelist()
+@frappe.validate_and_sanitize_search_inputs
+def purchase_invoice_query(doctype, txt, searchfield, start, page_len, filters):
+	"""
+	Sewa/Asuransi: PINV bertipe sama yang belum dipakai Transaksi Berulang lain.
+	Leasing: PINV bertipe Leasing yang dipakai kurang dari total qty-nya (satu dokumen per unit).
+
+	Dulu dihitung di client dengan get_doc per PINV yang sudah dipakai; kalau salah
+	satunya gagal dibaca, filter lama (mis. invoice_type Sewa) tertinggal dan PINV
+	leasing tidak muncul.
+	"""
+	filters = frappe._dict(filters or {})
+	jenis = (filters.get("jenis_transaksi") or "").upper()
+
+	used = frappe.db.sql(
+		"""
+		SELECT tarik_purchase_invoice, COUNT(*)
+		FROM `tabTransaksi Berulang`
+		WHERE docstatus < 2
+			AND IFNULL(tarik_purchase_invoice, '') != ''
+			AND name != %s
+		GROUP BY tarik_purchase_invoice
+		""",
+		filters.get("current") or "",
+	)
+	used_count = dict(used)
+
+	if jenis == "LEASING" and used_count:
+		qty = dict(frappe.db.sql(
+			"""
+			SELECT parent, SUM(qty)
+			FROM `tabPurchase Invoice Item`
+			WHERE parent IN %s
+			GROUP BY parent
+			""",
+			(tuple(used_count),),
+		))
+		exclude = [pi for pi, n in used_count.items() if n >= flt(qty.get(pi))]
+	else:
+		exclude = list(used_count)
+
+	pi_filters = [["docstatus", "=", 1]]
+	if filters.get("supplier"):
+		pi_filters.append(["supplier", "=", filters.supplier])
+	if jenis in ("SEWA", "ASURANSI", "LEASING"):
+		pi_filters.append(["invoice_type", "=", jenis])
+	if exclude:
+		pi_filters.append(["name", "not in", exclude])
+
+	or_filters = None
+	if txt:
+		or_filters = [
+			["name", "like", f"%{txt}%"],
+			["supplier", "like", f"%{txt}%"],
+			["bill_no", "like", f"%{txt}%"],
+		]
+
+	return frappe.get_list(
+		"Purchase Invoice",
+		filters=pi_filters,
+		or_filters=or_filters,
+		fields=["name", "supplier", "invoice_type", "posting_date"],
+		order_by="posting_date desc, name desc",
+		limit_start=start,
+		limit_page_length=page_len,
+		as_list=True,
+	)
+
+
+@frappe.whitelist()
+def get_akun_hutang_leasing(purchase_invoice, company):
+	"""Akun Hutang Leasing supplier PINV untuk company ini (Supplier → hutang_leasing_procurement_settings).
+
+	Dulu dibaca di client dengan frappe.db.get_list langsung ke child table tanpa
+	parent doctype, yang selalu ditolak Frappe ("not a valid parent DocType").
+	"""
+	frappe.has_permission("Purchase Invoice", "read", purchase_invoice, throw=True)
+
+	supplier = frappe.db.get_value("Purchase Invoice", purchase_invoice, "supplier")
+	if not supplier:
+		return {"supplier": None, "account": None}
+
+	account = frappe.db.get_value(
+		"Hutang Leasing Procurement Settings",
+		{"parenttype": "Supplier", "parent": supplier, "company": company},
+		"account",
+	)
+	return {"supplier": supplier, "account": account}

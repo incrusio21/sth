@@ -133,3 +133,31 @@ sth.patches.repost_jurnal_ppd
 # isi_janjang_brondolan_timbangan juga tidak didaftarkan: mengisi jumlah janjang &
 # brondolan Timbangan TBS Internal lama dari data sebelumnya/SPB/pos, lalu menyamakan Sortasi-nya.
 # Jalankan sesudah migrate. Default-nya uji coba; tulis dengan --kwargs "{'terapkan': 1}".
+# betulkan_premi_tutup_buku_slip_draft juga tidak didaftarkan: menyimpan ulang
+# Salary Slip draft yang Premi Tutup Buku/Kehadirannya dobel karena Designation
+# punya baris premi untuk dua company (KR04). Jalankan sesudah perbaikan
+# set_addons_premi masuk dan server di-restart. Default-nya uji coba; tulis
+# dengan --kwargs "{'terapkan': 1}".
+# rapikan_baris_pph21_ter_slip_draft juga tidak didaftarkan: menyimpan ulang
+# Salary Slip draft yang baris PPh21 TER-nya dobel (sisa pph21_addons sesudah
+# komponen di-rename jadi 'PPH21 TER GROSS UP'). Jalankan sesudah pph21_addons
+# dilepas dan sth di-migrate. Default-nya uji coba; tulis dengan
+# --kwargs "{'terapkan': 1}".
+# betulkan_timbangan_tbg_21227 juga tidak didaftarkan: bruto TBG-21227 26670 jadi
+# 26690 (netto 18200), DN-00731 diganti DN 18000, qty SO-154 & DO-152 jadi 210020.
+# Jalankan paling awal, sebelum dua patch sounding di bawah. Default-nya uji coba;
+# tulis dengan --kwargs "{'terapkan': 1}".
+# betulkan_tinggi_sounding_sscpodb_0240 juga tidak didaftarkan: bacaan tinggi ketiga
+# SSCPODB-0240 salah ketik 22559 dibetulkan ke 2259 lalu tonase dihitung ulang.
+# Jalankan sebelum selesaikan_sounding_cpo_tprm_november. Default-nya uji coba;
+# tulis dengan --kwargs "{'terapkan': 1}".
+# selesaikan_sounding_cpo_tprm_november juga tidak didaftarkan: membatalkan tiga
+# Material Receipt CPO sementara TPRM (20 & 27 Nov) lalu submit Sounding CPO
+# 20-30 Nov berurutan dalam satu transaksi, stok minus diizinkan selama transaksi
+# itu saja. Berhenti kalau ada sounding minus/tak wajar. Default-nya uji coba;
+# tulis dengan --kwargs "{'terapkan': 1}".
+# hitung_ulang_hari_dinas_slip_draft juga tidak didaftarkan: menghitung ulang
+# Salary Slip draft staff up sesudah hari Perjalanan Dinas masuk payment days
+# dan total_hari_dinas dihitung per hari (32507c19), lalu menulisnya langsung
+# tanpa save supaya tidak muncul di history. Jalankan sesudah restart.
+# Default-nya uji coba; tulis dengan --kwargs "{'terapkan': 1}".

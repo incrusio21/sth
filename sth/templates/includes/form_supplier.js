@@ -3,7 +3,6 @@
 class FormSupplier {
     constructor() {
         this.initData()
-        this.initDefValue()
         this.initEvent()
         this.initAction()
     }
@@ -28,10 +27,6 @@ class FormSupplier {
         this.dt = {}
     }
 
-    initDefValue() {
-        $("select[name='lokasi_pengiriman']").val(`{{ lokasi_pengiriman }}`)
-    }
-
     initEvent() {
 
         $('.datepicker').each((idx, el) => {
@@ -45,8 +40,18 @@ class FormSupplier {
 
         this.dt.estimated_date?.selectDate(new Date('{{ required_date }}'))
 
-        this.initSelect2("select[name='country[]']");
+        // this.initSelect2("select[name='country[]']");
         // $("select[name='country[]']").val("").trigger("change")
+        const elements = document.querySelectorAll('.number-format');
+
+        elements.forEach(element => {
+            const instance = AutoNumeric.getAutoNumericElement(element);
+
+            if (instance) {
+                instance.remove();
+            }
+        });
+
         AutoNumeric.multiple('.number-format', this.opt);
         // AutoNumeric.getAutoNumericElement('input[name="ppn_ongkos_angkut"]').set(11);
     }
@@ -236,25 +241,31 @@ class FormSupplier {
 
             // wajib destroy dulu baru duplicate
             row.find("select").select2('destroy');
-            const country = row.find("select").val()
+            // const country = row.find("select").val()
 
 
             let duplicateRow = row.clone(true)
             self.initMoney(duplicateRow.find(".number-format")[0])
             duplicateRow.insertAfter($(this).closest("tr"))
 
-            // init select2 untuk country
-            self.initSelect2(duplicateRow.find("select"))
-            self.initSelect2(row.find("select"))
+            // // init select2 untuk country
+            // self.initSelect2(duplicateRow.find("select"))
+            // self.initSelect2(row.find("select"))
 
-            // isi kembali default valuenya
-            duplicateRow.find("select").val(country).trigger('change')
-            row.find("select").val(country).trigger('change')
+            // // isi kembali default valuenya
+            // duplicateRow.find("select").val(country).trigger('change')
+            // row.find("select").val(country).trigger('change')
 
             self.refreshIdx()
         })
 
         $("#submit-form").on("submit", function (e) {
+            if (window.processing_sq) {
+                return
+            } else {
+                window.processing_sq = true
+            }
+
             e.preventDefault()
             let items = {}
             let formData = new FormData();
@@ -290,6 +301,8 @@ class FormSupplier {
                     "X-Frappe-CSRF-Token": "{{ csrf_token }}"
                 },
                 success: function (res) {
+                    // console.log(res);
+                    window.processing_sq = false
                     self.uploadFile(file_upload, res.message.doctype, res.message.docname)
                 },
                 error: function (err) {
@@ -311,5 +324,16 @@ class FormSupplier {
 
 }
 
-new FormSupplier()
+document.addEventListener("readystatechange", () => {
+    const is_exist_sq = "{{ is_exist_sq }}"
+    if (is_exist_sq) {
+        console.log(is_exist_sq);
+
+        window.location.replace("/success-page");
+    } else {
+        document.documentElement.style.visibility = "visible";
+        new FormSupplier()
+    }
+});
+
 

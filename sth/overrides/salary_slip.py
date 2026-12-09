@@ -945,6 +945,11 @@ class SalarySlip(SalarySlip):
 		else:
 			# self.payment_days = self.total_working_days - self.absent_days
 			self.payment_days = self.total_attendance_present
+			# Staff up tetap dibayar saat perjalanan dinas (Attendance On Leave PD).
+			# Cabang grade "STAF" di atas tidak pernah kena karena grade di master
+			# bernama STAFF/SUPERVISOR/MANAGER/..., jadi staff up ikut cabang ini.
+			if emp_doc.grade and emp_doc.grade != "NON STAFF":
+				self.payment_days += self.total_hari_dinas
 		
 
 	def _get_not_out_attendance_days(self) -> float:
@@ -999,16 +1004,19 @@ class SalarySlip(SalarySlip):
 		return query.run()[0][0]
 
 	def _get_dinas_days(self) -> float:
-		PDinas = frappe.qb.DocType("Travel Request")
+		# Jumlah hari, bukan jumlah Travel Request: submit Travel Request membuat
+		# Attendance On Leave "Perjalanan Dinas" per hari, dan PD juga bisa diinput
+		# langsung sebagai Attendance tanpa Travel Request.
+		Attendance = frappe.qb.DocType("Attendance")
 		query = (
-			frappe.qb.from_(PDinas)
+			frappe.qb.from_(Attendance)
 			.select(Count("*"))
 			.where(
-				(PDinas.custom_estimate_depart_date.between(self.actual_start_date, self.actual_end_date))
-				& (PDinas.custom_estimate_arrival_date.between(self.actual_start_date, self.actual_end_date))
-				& (PDinas.employee == self.employee)
-				& (PDinas.docstatus == 1)
-				& (PDinas.purpose_of_travel == "Perjalanan Dinas")
+				(Attendance.attendance_date.between(self.actual_start_date, self.actual_end_date))
+				& (Attendance.employee == self.employee)
+				& (Attendance.docstatus == 1)
+				& (Attendance.status == "On Leave")
+				& (Attendance.leave_type == "Perjalanan Dinas")
 			)
 		)
 
@@ -1322,20 +1330,45 @@ class SalarySlip(SalarySlip):
 
 		designation = frappe.get_cached_doc("Designation", self.designation)
 
-		for premi in designation.premi:
-			if premi.company == self.company and premi.premi_type not in ("Tutup Buku"):
-				continue
-			salary_component = premi.salary_component \
-				or get_premi_attendance_settings(premi.premi_type) \
+		# Filter baris Tutup Buku yang sesuai dengan company dan unit
+		list_premi = [
+			p for p in designation.premi
+			if p.premi_type == "Tutup Buku"
+			and (not p.company or p.company == self.company)
+			and (not p.unit or p.unit == self.unit)
+		]
+
+		# Prioritas: Company + Unit > Company > Unit > Default
+		if any(p.company and p.unit for p in list_premi):
+			list_premi = [
+				p for p in list_premi
+				if p.company and p.unit
+			]
+		elif any(p.company for p in list_premi):
+			list_premi = [
+				p for p in list_premi
+				if p.company
+			]
+		elif any(p.unit for p in list_premi):
+			list_premi = [
+				p for p in list_premi
+				if p.unit
+			]
+
+		for premi in list_premi:
+			salary_component = (
+				premi.salary_component
+				or get_premi_attendance_settings(premi.premi_type)
 				or designation.salary_component
-			# print(salary_component)
+			)
+
 			key = (salary_component, "earnings")
 			self._employee_payment.setdefault(key, {
 				"account": {},
 				"amount": 0,
 			})
 
-			self._employee_payment[key]["amount"] += premi.amount
+			self._employee_payment[key]["amount"] += premi.amount or 0
 	
 	def set_harvest_incentive(self):
 		from sth.plantation import get_plantation_settings

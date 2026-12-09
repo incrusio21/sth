@@ -234,5 +234,11 @@ def get_conditions(filters):
 	
 	if filters.get("kendaraan"):
 		conditions.append("parent.kendaraan = %(kendaraan)s")
+
+	if filters.get("company"):
+		conditions.append("e.company = %(company)s")
+
+	if filters.get("unit"):
+		conditions.append("e.unit = %(unit)s")
 	
 	return " AND " + " AND ".join(conditions) if conditions else ""

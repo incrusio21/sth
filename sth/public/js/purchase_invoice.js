@@ -659,6 +659,11 @@ frappe.ui.form.on("Purchase Invoice", {
         // ran; frappe.model.set_value then fired *after* save and marked
         // the form dirty again, which made submit keep asking to save in
         // a loop.
+        // Non Voucher Match dilewati: akun item diisi dari kolom COA tabel
+        // Non Voucher Match (process_non_voucher_entries di validate), jadi
+        // tidak boleh dipaksa ke 1156099.
+        if (frm.doc.voucher_type === 'Non Voucher Match') return;
+
         const r = await frappe.db.get_value('Account',
             { account_number: '1156099', company: frm.doc.company },
             'name'
@@ -1849,6 +1854,14 @@ function pilih_do_ongkos_angkut(frm) {
         title: __("Ambil dari Delivery Order"),
         fields: [
             {
+                label: __("Komoditi"),
+                fieldname: "komoditi",
+                fieldtype: "Link",
+                options: "Komoditi",
+                // DO yang sudah dipilih bisa jadi bukan komoditi ini lagi.
+                onchange: () => dialog.set_value("delivery_order", ""),
+            },
+            {
                 label: __("Delivery Order"),
                 fieldname: "delivery_order",
                 fieldtype: "Link",
@@ -1856,7 +1869,10 @@ function pilih_do_ongkos_angkut(frm) {
                 reqd: 1,
                 get_query: () => ({
                     query: "sth.buying_sth.custom.ongkos_angkut_transportir.query_do_transportir",
-                    filters: { company: frm.doc.company },
+                    filters: {
+                        company: frm.doc.company,
+                        komoditi: dialog.get_value("komoditi"),
+                    },
                 }),
             },
         ],

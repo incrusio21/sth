@@ -15,6 +15,7 @@ from hrms.overrides.employee_payment_entry import (
 from sth.controllers.accounts_controller import update_voucher_outstanding
 from sth.hr_customize import get_payment_settings
 from sth.hr_customize.pembayaran_payroll import gl_pembayaran_payroll, validate_pembayaran_payroll
+from sth.hr_customize.pembayaran_bpjs import validate_pembayaran_daftar_bpjs
 
 from erpnext.accounts.utils import (
 	cancel_exchange_gain_loss_journal,
@@ -151,6 +152,7 @@ class PaymentEntry(EmployeePaymentEntry):
 		self.validate_paid_amount_with_outstanding()
 		self.validate_pengembalian_uang_muka_po()
 		validate_pembayaran_payroll(self)
+		validate_pembayaran_daftar_bpjs(self)
 		self.hitung_ulang_taxes()
 
 	def tolak_reference_pdo(self):
@@ -432,13 +434,28 @@ class PaymentEntry(EmployeePaymentEntry):
 				frappe.db.get_value("Purchase Invoice", invoice, "outstanding_amount")
 			)
 
+		# baris Deductions or Loss ikut menutup tagihan, sama seperti set_unallocated_amount
+		# ERPNext: untuk Pay yang sampai ke party = paid_amount - deductions, untuk Receive
+		# = received_amount + deductions. Contoh bayar dibulatkan ke atas 0,25 dan selisihnya
+		# dibebankan ke akun pembulatan. Deductions dalam mata uang company, dikonversi balik
+		# ke mata uang rekening pembayaran
+		total_deductions = sum(flt(d.amount) for d in self.get("deductions"))
+		if self.payment_type == "Pay":
+			terbayar_ke_party = flt(self.paid_amount) - total_deductions / (
+				flt(self.source_exchange_rate) or 1
+			)
+		else:
+			terbayar_ke_party = flt(self.received_amount) + total_deductions / (
+				flt(self.target_exchange_rate) or 1
+			)
+
 		precision = self.precision("paid_amount")
-		if flt(self.paid_amount, precision) <= flt(total_outstanding, precision):
+		if flt(terbayar_ke_party, precision) <= flt(total_outstanding, precision):
 			return
 
 		frappe.throw(
 			_("Paid Amount {0} melebihi total outstanding Purchase Invoice {1}").format(
-				fmt_money(self.paid_amount, precision, paid_account_currency),
+				fmt_money(terbayar_ke_party, precision, paid_account_currency),
 				fmt_money(total_outstanding, precision, party_account_currency),
 			),
 			title=_("Pembayaran Melebihi Tagihan"),
@@ -1164,7 +1181,8 @@ class PaymentEntry(EmployeePaymentEntry):
 					)
 				)
 
-			if self.tipe_transfer == "Payroll Entry" and self.get("rincian_payroll"):
+			# Daftar BPJS memakai tabel rincian yang sama, lihat sth.hr_customize.pembayaran_bpjs
+			if self.tipe_transfer in ("Payroll Entry", "Daftar BPJS") and self.get("rincian_payroll"):
 				for args in gl_pembayaran_payroll(self):
 					gl_entries.append(self.get_gl_dict(args, item=self))
 

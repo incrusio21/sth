@@ -6,6 +6,8 @@
  "engine": "InnoDB",
  "field_order": [
   "default_account",
+  "form_supplier_section",
+  "user_for_supplier",
   "barang_terima_lebih_tab",
   "item_overreceipt_procurement_settings",
   "notifikasi_penerimaan_tab",
@@ -207,13 +209,25 @@
    "fieldtype": "Link",
    "label": "Item Ongkos Angkut Transportir",
    "options": "Item"
+  },
+  {
+   "fieldname": "form_supplier_section",
+   "fieldtype": "Section Break",
+   "label": "Form Supplier"
+  },
+  {
+   "description": "ini digunakan agar supplier dapat beberapa akses document",
+   "fieldname": "user_for_supplier",
+   "fieldtype": "Link",
+   "label": "User for Supplier",
+   "options": "User"
   }
  ],
  "grid_page_length": 50,
  "index_web_pages_for_search": 1,
  "issingle": 1,
  "links": [],
- "modified": "2026-09-23 10:00:00.000000",
+ "modified": "2026-12-07 13:52:52.659868",
  "modified_by": "Administrator",
  "module": "Procurement STH",
  "name": "Procurement Settings",

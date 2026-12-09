@@ -12,6 +12,10 @@
     <link href="https://cdn.jsdelivr.net/npm/air-datepicker@3.5.0/air-datepicker.min.css" rel="stylesheet">
 
     <style>
+        html {
+            visibility: hidden;
+        }
+
         /*body {
             background: url("/files/bg4.svg");
             background-position: center;
@@ -52,7 +56,10 @@
     <div class="pt-2">
         {% if status == "Open" %}
         <div class="container-fluid">
-            <div class="card-title fs-2">Supplier Quotation</div>
+            <div class="row">
+                <div class="col-xl-4 col-md-6 card-title fs-2">Supplier Quotation</div>
+                <div class="col-xl-8 col-md-6 card-title fs-2">{{ company }}</div>
+            </div>
             <hr>
             <form method="post" id="submit-form">
                 <div>
@@ -137,12 +144,14 @@
                                                 style="width: 100%;" value="{{ item.merek or '' }}" required>
                                         </td>
                                         <td data-field="country">
-                                            <select class="form-select" name="country[]" required>
+                                            <input type="text" name="country[]" class="form-control form-control-sm"
+                                                style="width: 100%;" value="{{ item.country or '' }}" required>
+                                            <!-- <select class="form-select" name="country[]" required>
                                                 {% for data in country %}
                                                 <option value="{{ data }}" {{ "selected" if data==item.country }}>{{
                                                     data }}</option>
                                                 {% endfor %}
-                                            </select>
+                                            </select> -->
                                         </td>
                                         <td data-field="desc">
                                             <textarea class="form-control form-control-sm" name="desc[]" rows="1"
@@ -261,15 +270,16 @@
                                 {% endfor %}
                             </select>
                         </div>
-                        <div class="col-12 col-md-6">
+                        <div class="col-12 col-md-6" style="display: none;">
                             <label class="form-label">Lokasi Pengiriman</label>
-                            <textarea class="form-control" rows="2">{{ lokasi_pengiriman or "" }}</textarea>
+                            <input type="hidden" name="lokasi_pengiriman" value="{{ lokasi_pengiriman }}">
+                            <textarea class="form-control" rows="2">{{ alamat_pengiriman or "" }}</textarea>
                         </div>
                     </div>
                     <div class="mb-3 row">
                         <div class="col-12">
                             <label class="form-label">Keterangan</label>
-                            <textarea name="keterangan" class="form-control" rows="3"></textarea>
+                            <textarea name="keterangan" class="form-control" rows="3">{{ keterangan }}</textarea>
                         </div>
                     </div>
                     <button class="btn btn-primary d-flex gap-2 ms-auto" id="btn-submit" type="submit">

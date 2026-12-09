@@ -173,7 +173,16 @@ class SthPurchaseInvoice(PurchaseInvoice):
 			# Invoice dari Perhitungan KUD dikecualikan: akun lawannya akun antara
 			# yang dikredit jurnal KUD, bukan akun biaya bawaan item. Kalau ikut
 			# ditimpa di sini, akun antara itu tidak pernah tertutup.
-			if ada_po == 0 and ada_pro == 0 and not self.get("perhitungan_kud"):
+			# Non Voucher Match juga dikecualikan: akun tiap item diisi dari kolom
+			# COA tabel Non Voucher Match, sedangkan itemnya cuma item pengganti
+			# dari Company.account_default_item. Kalau ditimpa, akun yang dipilih
+			# user hilang dan jatuh ke default_expense_account Company (HPP).
+			if (
+				ada_po == 0
+				and ada_pro == 0
+				and not self.get("perhitungan_kud")
+				and self.voucher_type != "Non Voucher Match"
+			):
 				for item in self.items:
 					doc_item = frappe.get_doc("Item", item.item_code)
 					for row_item in doc_item.item_defaults:

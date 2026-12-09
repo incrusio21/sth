@@ -11,7 +11,7 @@
  "is_standard": "Yes",
  "letter_head": "",
  "letterhead": null,
- "modified": "2026-03-17 11:49:26.172079",
+ "modified": "2026-12-04 14:57:47.478720",
  "modified_by": "Administrator",
  "module": "HR Customize",
  "name": "Leave Ledger",
@@ -32,6 +32,15 @@
   },
   {
    "role": "Employee"
+  },
+  {
+   "role": "HRD MANAGER"
+  },
+  {
+   "role": "HRD SPV"
+  },
+  {
+   "role": "HRD STAFF"
   }
  ],
  "timeout": 0

@@ -117,7 +117,7 @@ def cek_mandatory_document(self):
 		.on(parent.name == child.parent)
 		.select(
 			child.rincian_dokumen_finance,
-			child.upload_file,
+			child.mandatory_condition,
 		)
 		.where(
 			(parent.voucher_type == self.doctype) &
@@ -126,12 +126,35 @@ def cek_mandatory_document(self):
 			(IfNull(child.upload_file, "") == "")
 		)
 		.for_update()
-	).run()		
+	).run(as_dict=1)		
 
-	if missing_documents:
+	kriteria = frappe._dict(
+		frappe.get_all("Kriteria Satuan Dokumen Finance", 
+			filters={"parent": self.doctype, "mandatory": 1}, 
+			fields=["rincian_dokumen_finance", "mandatory_condition"],
+			as_list=1
+		)
+	)
+
+	msg_document = []
+	for d in missing_documents:
+		mandatory_condition = kriteria.get(d.rincian_dokumen_finance) or ""
+		if mandatory_condition:
+			condition_result = frappe.safe_eval(
+				mandatory_condition,
+				None,
+				{"doc": self}
+			)
+
+			if not condition_result:
+				continue
+			
+		msg_document.append(d.rincian_dokumen_finance)
+
+	if msg_document:
 		frappe.throw(
 			_("List of mandatory documents to be filled out prior to submission: <br> {0}").format(
-				"<br>".join([d[0] for d in missing_documents])
+				"<br>".join(msg_document)
 			),
 			title=_("Mandatory Document")
 		)
@@ -200,11 +223,13 @@ def update_kriteria_document(document_no, entries, doc):
 				"rincian_dokumen_finance": row.rincian_dokumen_finance,
 				"upload_file": row.upload_file,
 				"mandatory": row.mandatory,
+				"mandatory_condition": row.mandatory_condition,
 			},
 		)
 	doc.save(ignore_permissions=True)
 	frappe.msgprint(_("Kriteria Document updated"), alert=True)
 	return doc
+
 def create_kriteria_document(entries, doc, do_not_save=False):
 
 	if not doc.doctype:
@@ -226,7 +251,8 @@ def create_kriteria_document(entries, doc, do_not_save=False):
 			{
 				"rincian_dokumen_finance": row.rincian_dokumen_finance,
 				"upload_file": row.upload_file,
-				"mandatory": row.mandatory
+				"mandatory": row.mandatory,
+				"mandatory_condition": row.mandatory_condition,
 			},
 		)
 
@@ -252,7 +278,7 @@ def get_criteria(voucher_type, voucher_no, doucment_type=None, only_kriteria=Fal
 			.on(parent.name == child.parent)
 			.select(
 				child.rincian_dokumen_finance,
-				child.mandatory,
+				child.mandatory, child.mandatory_condition
 			)
 			.where(
 				(parent.dokumen_finance == voucher_type)
@@ -267,7 +293,7 @@ def get_criteria(voucher_type, voucher_no, doucment_type=None, only_kriteria=Fal
 	else:
 		kriteria = frappe.get_all("Kriteria Upload Dokumen Finance", 
 			filters={"parent": kriteria_doc}, 
-			fields=["name", "rincian_dokumen_finance", "upload_file", "mandatory"],
+			fields=["name", "rincian_dokumen_finance", "upload_file", "mandatory", "mandatory_condition"],
 			order_by="idx"
 		)
 

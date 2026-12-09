@@ -603,8 +603,13 @@ erpnext.accounts.SalesInvoiceControllerCustom = class SalesInvoiceController ext
 					source_doctype: "Delivery Note",
 					target: me.frm,
 					date_field: "posting_date",
+					// Kolom Data (no_kontrak_external, delivery_order) dicari
+					// MultiSelectDialog dengan "like", jadi nomor sebagian pun ketemu.
 					setters: {
 						customer: me.frm.doc.customer || undefined,
+						sales_order: undefined,
+						no_kontrak_external: undefined,
+						delivery_order: undefined,
 					},
 					get_query: function () {
 						var filters = {

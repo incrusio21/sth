@@ -56,6 +56,7 @@ doctype_js = {
 	"Item Group": "public/js/item_group.js",
 	"Item Price": "public/js/item_price.js",
 	"Loan": "hr_customize/custom/loan.js",
+	"Loan Product": "hr_customize/custom/loan_product.js",
 	"Leave Application": "public/js/leave_application.js",
 	"Leave Allocation": "public/js/leave_type_aktif.js",
 	"Compensatory Leave Request": "public/js/leave_type_aktif.js",
@@ -195,6 +196,10 @@ after_migrate = [
 # permission_query_conditions = {
 # 	"Event": "frappe.desk.doctype.event.event.get_permission_query_conditions",
 # }
+
+permission_query_conditions = {
+	"Employee": "sth.custom.employee.get_permission_query_conditions",
+}
 #
 # has_permission = {
 # 	"Event": "frappe.desk.doctype.event.event.has_permission",
@@ -271,6 +276,10 @@ period_closing_doctypes = [
 ]
 
 doc_events = {
+	# PPh21 TER, dulu dari app pph21_addons
+	"Salary Slip": {
+		"validate": "sth.hr_customize.pph21.calculate_tax",
+	},
 	# untuk kriteria upload
 	"*": {
 		"after_insert": "sth.custom.api.approve_api",
