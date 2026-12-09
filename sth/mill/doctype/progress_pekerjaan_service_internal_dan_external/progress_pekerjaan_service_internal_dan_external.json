@@ -16,6 +16,8 @@
   "company",
   "unit",
   "section_break_gehm",
+  "prsr",
+  "spk",
   "nama_stasiun",
   "nama_mesin",
   "column_break_flny",
@@ -87,7 +89,7 @@
    "fieldname": "nama_mesin",
    "fieldtype": "Link",
    "label": "Nama Mesin",
-   "options": "Mesin"
+   "options": "Mill Machine"
   },
   {
    "fieldname": "nama_stasiun",
@@ -108,14 +110,14 @@
   {
    "fieldname": "hasil_service_yang_telah_dilakukan",
    "fieldtype": "Small Text",
-   "label": "Hasil Service yang Telah Dilakukan"
+   "label": "Hasil Progress Pekerjaan Service"
   },
   {
    "fieldname": "amended_from",
    "fieldtype": "Link",
    "label": "Amended From",
    "no_copy": 1,
-   "options": "Jadwal dan realisasi service Rutin External",
+   "options": "Progress Pekerjaan Service Internal Dan External",
    "print_hide": 1,
    "read_only": 1,
    "search_index": 1
@@ -134,16 +136,28 @@
   {
    "fieldname": "column_break_jtmu",
    "fieldtype": "Column Break"
+  },
+  {
+   "fieldname": "prsr",
+   "fieldtype": "Link",
+   "label": "PR/SR",
+   "options": "Material Request"
+  },
+  {
+   "fieldname": "spk",
+   "fieldtype": "Link",
+   "label": "SPK/Project",
+   "options": "Project"
   }
  ],
  "grid_page_length": 50,
  "index_web_pages_for_search": 1,
  "is_submittable": 1,
  "links": [],
- "modified": "2026-03-09 11:15:12.561166",
+ "modified": "2026-12-09 10:47:58.242349",
  "modified_by": "Administrator",
  "module": "Mill",
- "name": "Jadwal dan Realisasi Service Rutin External",
+ "name": "Progress Pekerjaan Service Internal Dan External",
  "naming_rule": "By \"Naming Series\" field",
  "owner": "Administrator",
  "permissions": [

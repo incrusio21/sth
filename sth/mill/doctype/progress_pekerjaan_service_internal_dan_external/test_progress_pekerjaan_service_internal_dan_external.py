@@ -5,5 +5,5 @@
 from frappe.tests.utils import FrappeTestCase
 
 
-class TestJadwaldanRealisasiServiceRutinExternal(FrappeTestCase):
+class TestProgressPekerjaanServiceInternalDanExternal(FrappeTestCase):
 	pass
