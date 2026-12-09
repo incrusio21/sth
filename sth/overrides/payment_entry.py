@@ -901,6 +901,7 @@ class PaymentEntry(EmployeePaymentEntry):
 		if self.payment_voucher_kas_pdo:
 			update_outstanding_pdo(self)
 			update_tipe_pdo_outstanding(self)
+			catat_dana_cadangan_ke_non_pdo(self)
 			# update_pdo_non_pdo_table(self)
 			# check_plafon_and_split_excess(self)
 
@@ -1397,6 +1398,7 @@ def on_cancel_pdo(self,method):
 
 	if self.payment_voucher_kas_pdo:
 		update_outstanding_pdo(self)
+		hapus_dana_cadangan_dari_non_pdo(self)
 
 def update_outstanding_pdo(doc):
 	# Collect all unique PDO nos from the Payment Voucher Kas PDO table
@@ -1607,6 +1609,12 @@ def update_outstanding_amount_per_tipe(self, pdo_name, tipe_pdo, amount, operati
 		frappe.log_error(f"Unknown tipe_pdo: {tipe_pdo}", "Payment Voucher Kas Outstanding Update")
 		return
 
+	if tipe_pdo == "Dana Cadangan":
+		# Pemakaian Dana Cadangan seluruhnya dicatat di luar PDO (NON PDO) oleh
+		# catat_dana_cadangan_ke_non_pdo, jadi outstanding Dana Cadangan tidak
+		# ikut dikurangi (dan tidak dikembalikan saat cancel).
+		return
+
 	outstanding_field = tipe_mapping[tipe_pdo]
 	try:
 		pdo = frappe.get_doc("Permintaan Dana Operasional", pdo_name)
@@ -1698,6 +1706,86 @@ def update_outstanding_amount_per_tipe(self, pdo_name, tipe_pdo, amount, operati
 			title=f"Error updating PDO {pdo_name} outstanding"
 		)
 		frappe.throw(_("Failed to update outstanding amount: {0}").format(str(e)))
+
+def keterangan_dana_cadangan(pv_name):
+	"""Isi kolom Kebutuhan baris NON PDO hasil pemakaian Dana Cadangan.
+
+	Tabel NON PDO tidak punya kolom yang menunjuk ke PV, jadi teks ini yang
+	dipakai hapus_dana_cadangan_dari_non_pdo untuk menemukan barisnya lagi.
+	"""
+	return f"Pemakaian Dana Cadangan {pv_name}"
+
+
+def baris_dana_cadangan_per_pdo(self):
+	per_pdo = {}
+	for row in self.get("payment_voucher_kas_pdo") or []:
+		if row.tipe_pdo == "Dana Cadangan" and row.no_pdo and flt(row.total):
+			per_pdo.setdefault(row.no_pdo, []).append(row)
+
+	return per_pdo
+
+
+def simpan_pdo_tanpa_validasi(pdo):
+	# Sama dengan pencatatan kelebihan plafon ke NON PDO di
+	# update_outstanding_amount_per_tipe.
+	pdo.flags.ignore_permissions = True
+	pdo.flags.ignore_validate = True
+	pdo.flags.ignore_mandatory = True
+	pdo.save()
+
+
+def catat_dana_cadangan_ke_non_pdo(self):
+	"""Pemakaian Dana Cadangan dicatat seluruhnya di tabel NON PDO milik PDO-nya.
+
+	Di luar PDO ada dua: realisasi yang melebihi anggaran (hanya kelebihannya
+	yang masuk NON PDO) dan pemakaian Dana Cadangan (seluruh nominalnya).
+	Satu baris NON PDO per baris PV. Baris lama dari PV yang sama dibuang dulu
+	supaya aman kalau terpanggil dua kali.
+	"""
+	keterangan = keterangan_dana_cadangan(self.name)
+
+	for no_pdo, rows in baris_dana_cadangan_per_pdo(self).items():
+		pdo = frappe.get_doc("Permintaan Dana Operasional", no_pdo)
+
+		for lama in [r for r in pdo.get("pdo_non_pdo") or [] if r.needs == keterangan]:
+			pdo.remove(lama)
+
+		for row in rows:
+			designation = (
+				frappe.db.get_value("Employee", row.penerima, "designation") if row.penerima else None
+			)
+			amount = flt(row.total)
+			pdo.append("pdo_non_pdo", {
+				"employee": row.penerima,
+				"designation": designation,
+				"item_name": "Dana Cadangan",
+				"needs": keterangan,
+				"qty": 1,
+				"price": amount,
+				"total": amount,
+				"revised_qty": 1,
+				"revised_price": amount,
+				"revised_total": amount,
+			})
+
+		simpan_pdo_tanpa_validasi(pdo)
+
+
+def hapus_dana_cadangan_dari_non_pdo(self):
+	"""Kebalikan catat_dana_cadangan_ke_non_pdo, dipanggil saat PV dibatalkan."""
+	keterangan = keterangan_dana_cadangan(self.name)
+
+	for no_pdo in baris_dana_cadangan_per_pdo(self):
+		pdo = frappe.get_doc("Permintaan Dana Operasional", no_pdo)
+		lama = [r for r in pdo.get("pdo_non_pdo") or [] if r.needs == keterangan]
+		if not lama:
+			continue
+
+		for row in lama:
+			pdo.remove(row)
+
+		simpan_pdo_tanpa_validasi(pdo)
+
 
 def update_pdo_non_pdo_table(self):
 	"""

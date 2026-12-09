@@ -1190,7 +1190,19 @@ def validate_payment_voucher_kas_pdo(doc, method=None):
 	"""Peringatkan kalau realisasi seorang penerima melewati plafonnya di PDO.
 
 	Peringatan muncul sekali per penerima, bukan sekali per baris grid.
+	Pemakaian Dana Cadangan juga di luar PDO, jadi ikut diberi peringatan.
 	"""
+	dana_cadangan = {}
+	for row in doc.get("payment_voucher_kas_pdo") or []:
+		if (row.tipe_pdo or "").lower() == "dana cadangan" and row.no_pdo:
+			dana_cadangan[row.no_pdo] = dana_cadangan.get(row.no_pdo, 0) + flt(row.total)
+
+	for no_pdo, total in dana_cadangan.items():
+		frappe.msgprint(
+			f"Pemakaian Dana Cadangan pada PDO <b>{no_pdo}</b> termasuk di luar PDO.<br>"
+			f"Akan masuk ke non PDO sejumlah: <b>{frappe.format(total, 'Currency')}</b><br>"
+		)
+
 	for (no_pdo, tipe_pdo, penerima), total_doc_ini in kelompokkan_baris_pdo(doc).items():
 		# Plafon dihitung helper yang sama dengan set_realisasi_tambahan supaya
 		# kedua tempat memakai angka batas yang persis sama.
@@ -1511,6 +1523,11 @@ def set_realisasi_tambahan(doc, method=None):
 	   NON PDO, jadi tidak masuk akal kalau jalur approval-nya lebih longgar
 	   daripada nomor 1.
 
+	Selain itu baris Dana Cadangan selalu dihitung di luar PDO: dana cadangan
+	tidak berplafon, jadi pemakaiannya diperlakukan sama dengan realisasi
+	tambahan. Barisnya tetap tercatat sebagai Dana Cadangan di PDO, tidak
+	dipindah ke NON PDO.
+
 	Penanda ini yang dipakai Workflow Approval Payment Voucher untuk memilih
 	jalur approval.
 	"""
@@ -1523,6 +1540,8 @@ def set_realisasi_tambahan(doc, method=None):
 		baris = doc.get("payment_voucher_kas_pdo") or []
 
 		if any(not row.pdo_child_name for row in baris):
+			tambahan = 1
+		elif any((row.tipe_pdo or "").lower() == "dana cadangan" for row in baris):
 			tambahan = 1
 		elif ada_baris_melebihi_plafon(doc):
 			tambahan = 1
