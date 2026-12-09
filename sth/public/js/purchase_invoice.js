@@ -1091,7 +1091,7 @@ function setup_potongan_uang_muka(frm) {
     grid.add_custom_button(__("Ambil Uang Muka DP"), () => {
         frm.call({ method: "ambil_potongan_uang_muka", doc: frm.doc, freeze: true }).then(() => {
             frm.refresh_fields();
-            frm.trigger("recalculate_vat_details");
+            calculate_sub_total(frm);
             if (!(frm.doc.potongan_uang_muka || []).length) {
                 frappe.show_alert({ message: __("Tidak ada uang muka DP lunas yang bisa dipotong."), indicator: "orange" });
             }
@@ -1102,7 +1102,10 @@ function setup_potongan_uang_muka(frm) {
 function hitung_total_potongan_uang_muka(frm) {
     const total = (frm.doc.potongan_uang_muka || []).reduce((sum, r) => sum + flt(r.potongan), 0);
     frm.set_value("total_potongan_uang_muka", flt(total, precision("total_potongan_uang_muka", frm.doc)));
-    frm.trigger("recalculate_vat_details");
+    // sub_total baru dihitung before_save, jadi di PINV hasil mapping yang belum
+    // disimpan masih 0 dan dasar PPN/PPh jadi minus. calculate_sub_total
+    // menghitungnya lalu menjalankan recalculate_vat_details.
+    calculate_sub_total(frm);
 }
 
 frappe.ui.form.on("Potongan Uang Muka Purchase Invoice", {
