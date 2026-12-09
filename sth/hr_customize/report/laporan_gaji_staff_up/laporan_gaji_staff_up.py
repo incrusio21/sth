@@ -442,14 +442,14 @@ def get_data(filters):
 						SUM(CASE WHEN sd.salary_component LIKE '%%perawatan%%' THEN sd.amount ELSE 0 END) as premi_perawatan_kendaraan,
 						SUM(CASE WHEN sd.salary_component LIKE '%%komunikasi%%' THEN sd.amount ELSE 0 END) as uang_telekomunikasi,
 						SUM(CASE WHEN sd.salary_component LIKE '%%kehadiran staff%%' THEN sd.amount ELSE 0 END) as uang_kehadiran,
-						SUM(CASE WHEN sd.salary_component = 'BPJS Kesehatan (Karyawan)' THEN sd.amount ELSE 0 END) as bpjs_kesehatan,
+						SUM(CASE WHEN sd.salary_component = 'BPJS Kesehatan (Karyawan)' AND sd.parentfield = 'deductions' THEN sd.amount ELSE 0 END) as bpjs_kesehatan,
 						SUM(CASE WHEN sd.salary_component LIKE '%%BPJS TK - JKK%%' THEN sd.amount ELSE 0 END) as jkk,
-						SUM(CASE WHEN sd.salary_component = 'BPJS TK - JHT (Karyawan)' THEN sd.amount ELSE 0 END) as jht,
-						SUM(CASE WHEN sd.salary_component = 'BPJS TK - JP (Karyawan)' THEN sd.amount ELSE 0 END) as jp,
-						SUM(CASE WHEN sd.salary_component = 'BPJS Kesehatan (Perusahaan)' THEN sd.amount ELSE 0 END) as bpjs_kesehatan_perusahaan,
-						SUM(CASE WHEN sd.salary_component = 'BPJS TK - JKM' THEN sd.amount ELSE 0 END) as jkm,
-						SUM(CASE WHEN sd.salary_component = 'BPJS TK - JHT (Perusahaan)' THEN sd.amount ELSE 0 END) as jht_perusahaan,
-						SUM(CASE WHEN sd.salary_component = 'BPJS TK - JP (Perusahaan)' THEN sd.amount ELSE 0 END) as jp_perusahaan,
+						SUM(CASE WHEN sd.salary_component LIKE '%%JHT%%' AND sd.parentfield = 'deductions' THEN sd.amount ELSE 0 END) as jht,
+						SUM(CASE WHEN sd.salary_component LIKE '%%JP%%' AND sd.parentfield = 'deductions' THEN sd.amount ELSE 0 END) as jp,
+						SUM(CASE WHEN sd.salary_component = 'BPJS KESEHATAN STAFF (Perusahaan)' THEN sd.amount ELSE 0 END) as bpjs_kesehatan_perusahaan,
+						SUM(CASE WHEN sd.salary_component LIKE '%%JKM%%' AND sd.parentfield = 'earnings' THEN sd.amount ELSE 0 END) as jkm,
+						SUM(CASE WHEN sd.salary_component LIKE '%%JHT%%' AND sd.parentfield = 'earnings' THEN sd.amount ELSE 0 END) as jht_perusahaan,
+						SUM(CASE WHEN sd.salary_component LIKE '%%JP%%' AND sd.parentfield = 'earnings' THEN sd.amount ELSE 0 END) as jp_perusahaan,
 						SUM(CASE WHEN sd.salary_component IN %(komponen_pph21_gross_up)s THEN sd.amount ELSE 0 END) as pph21
 
 				FROM `tabSalary Detail` sd
