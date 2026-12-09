@@ -5,5 +5,5 @@
 from frappe.model.document import Document
 
 
-class JadwaldanRealisasiServiceRutinExternal(Document):
+class ProgressPekerjaanServiceInternalDanExternal(Document):
 	pass
