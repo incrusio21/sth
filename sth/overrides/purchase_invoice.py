@@ -938,8 +938,15 @@ class SthPurchaseInvoice(PurchaseInvoice):
 			self.set_transaction_currency_and_rate_in_gl_map(gl_entries)
 
 		elif self.invoice_type == "Leasing" or self.invoice_type == "Sewa":
-			self.make_item_gl_entries_leasing(gl_entries)
-			self.make_tax_gl_entries(gl_entries)
+			# Hutang Leasing dikredit sebesar grand total (sudah termasuk pajak), jadi
+			# pajak yang dijurnal sendiri harus dikurangkan dari sisi debit; dulu debit
+			# juga sebesar grand total sehingga jurnal selisih sebesar pajaknya.
+			tax_gl_entries = []
+			self.make_tax_gl_entries(tax_gl_entries)
+			pajak_dijurnal = sum(flt(g.get("debit")) - flt(g.get("credit")) for g in tax_gl_entries)
+
+			self.make_item_gl_entries_leasing(gl_entries, pajak_dijurnal)
+			gl_entries.extend(tax_gl_entries)
 			# self.make_charges_gl_entries(gl_entries)
 
 			gl_entries = merge_similar_entries(gl_entries)
@@ -1357,10 +1364,11 @@ class SthPurchaseInvoice(PurchaseInvoice):
 			)
 		)
 
-	def make_item_gl_entries_leasing(self, gl_entries):
+	def make_item_gl_entries_leasing(self, gl_entries, pajak_dijurnal=0):
 		"""
-		GL Entries untuk Purchase Invoice dengan invoice_type == 'Leasing'.
-		Charges dikurangi dari base_amount; GL entry charges dibuat via make_charges_gl_entries.
+		GL Entries untuk Purchase Invoice dengan invoice_type == 'Leasing' / 'Sewa'.
+		D: AP in transit sebesar grand total dikurangi pajak yang dijurnal sendiri
+		(make_tax_gl_entries, nilainya debit - kredit), K: Hutang Leasing sebesar grand total.
 		"""
 		remarks = (
 			"Keterangan {2}. Accounting Entry for {0} {1}. "
@@ -1370,7 +1378,9 @@ class SthPurchaseInvoice(PurchaseInvoice):
 		# jadi nilainya harus mata uang perusahaan. base_grand_total adalah
 		# grand_total yang sudah dikali kurs; untuk invoice rupiah nilainya sama.
 		grand_total = flt(self.base_grand_total)
-		base_amount = flt(self.base_grand_total)
+		base_amount = flt(
+			flt(self.base_grand_total) - flt(pajak_dijurnal), self.precision("base_grand_total")
+		)
 
 		service = 1
 
