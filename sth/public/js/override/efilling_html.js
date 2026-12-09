@@ -373,6 +373,21 @@ function bikin_tombol_upload(frm) {
 				new sth.utils.EfillingSelector(frm, kriteria_type, submited_condition, (r) => { });
 
 			}
+			else if (frm.doc.doctype == "Leave Application") {
+				// Daftar berkas mengikuti Leave Type yang tersimpan (lihat
+				// document_kriteria di overrides/leave_application.py), jadi Leave
+				// Type yang baru diganti disimpan dulu sebelum popup dibuka.
+				const buka_popup = () => {
+					kriteria_type = frm.doc.wajib_lampiran ? "Wajib Lampiran" : "Tanpa Lampiran";
+					new sth.utils.EfillingSelector(frm, kriteria_type, submited_condition, (r) => { });
+				};
+
+				if (frm.is_dirty()) {
+					frm.save().then(buka_popup);
+				} else {
+					buka_popup();
+				}
+			}
 			else {
 				new sth.utils.EfillingSelector(frm, "", submited_condition, (r) => { });
 
