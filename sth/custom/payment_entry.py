@@ -1517,7 +1517,7 @@ def set_realisasi_tambahan(doc, method=None):
 
 	1. Baris yang ditambah manual di grid. Baris hasil tarik dari PDO selalu
 	   membawa pdo_child_name, yang manual tidak, dan baris begitulah yang saat
-	   submit dipindahkan update_pdo_non_pdo_table.
+	   submit dicatat ke NON PDO oleh kurangi_outstanding_per_tipe.
 	2. Baris yang memang berasal dari PDO tapi nilainya, digabung realisasi
 	   sebelumnya, melewati plafon penerima di PDO. Kelebihannya juga jatuh ke
 	   NON PDO, jadi tidak masuk akal kalau jalur approval-nya lebih longgar

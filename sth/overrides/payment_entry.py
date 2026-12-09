@@ -891,16 +891,11 @@ class PaymentEntry(EmployeePaymentEntry):
 		if self.permintaan_dana_operasional:
 			update_permintaan_dana_operasional(self)
 
-			if self.tipe_transfer == 'Realisasi PDO' and self.payment_voucher_kas_pdo:
-
-				update_outstanding_amount_per_tipe(
-					self, self.permintaan_dana_operasional,
-					self.payment_voucher_kas_pdo[0].tipe_pdo, self.paid_amount, operation='subtract'
-				)
-
 		if self.payment_voucher_kas_pdo:
 			update_outstanding_pdo(self)
-			update_tipe_pdo_outstanding(self)
+			# Outstanding per tipe cukup sekali, dari baris PV. Dulu header PDO
+			# juga mengurangkan Paid Amount lagi untuk tipe baris pertama.
+			kurangi_outstanding_per_tipe(self)
 			catat_dana_cadangan_ke_non_pdo(self)
 			# update_pdo_non_pdo_table(self)
 			# check_plafon_and_split_excess(self)
@@ -1390,14 +1385,9 @@ def on_cancel_pdo(self,method):
 	if self.permintaan_dana_operasional:
 		clear_permintaan_dana_operasional(self)
 
-		if self.tipe_transfer == 'Realisasi PDO' and self.payment_voucher_kas_pdo:
-			update_outstanding_amount_per_tipe(
-				self, self.permintaan_dana_operasional,
-				self.payment_voucher_kas_pdo[0].tipe_pdo, self.paid_amount, operation='add'
-			)
-
 	if self.payment_voucher_kas_pdo:
 		update_outstanding_pdo(self)
+		kembalikan_outstanding_per_tipe(self)
 		hapus_dana_cadangan_dari_non_pdo(self)
 
 def update_outstanding_pdo(doc):
@@ -1550,162 +1540,141 @@ def debug():
 	t.on_submit()
 
 
-def update_tipe_pdo_outstanding(self):
-	"""Deduct paid amount from PDO outstanding"""
-	if not self.payment_voucher_kas_pdo:
-		return
-	
-	# Group by PDO and tipe
-	pdo_payments = {}
-	for row in self.payment_voucher_kas_pdo:
-		key = (row.no_pdo, row.tipe_pdo)
-		if key not in pdo_payments:
-			pdo_payments[key] = 0
-		pdo_payments[key] += self.paid_amount
-	
-	# Update each PDO
-	for (pdo_name, tipe_pdo), total_paid in pdo_payments.items():
-		update_outstanding_amount_per_tipe(self, pdo_name, tipe_pdo, total_paid, operation='subtract')
-
-def get_employee_from_tipe(pdo, tipe_pdo):
-	tipe_table_map = {
-		'Bahan Bakar': 'pdo_bahan_bakar',
-		'Perjalanan Dinas': 'pdo_perjalanan_dinas',
-		'Kas': 'pdo_kas',
-	}
-	table_name = tipe_table_map.get(tipe_pdo)
-	if not table_name:
-		return None, None
-
-	rows = pdo.get(table_name, [])
-	if not rows:
-		return None, None
-
-	employee = getattr(rows[0], 'employee', None)
-	jabatan = None
-	if employee:
-		try:
-			emp_doc = frappe.get_doc('Employee', employee)
-			jabatan = emp_doc.designation
-		except Exception:
-			pass
-	return employee, jabatan
-
-def update_outstanding_amount_per_tipe(self, pdo_name, tipe_pdo, amount, operation='subtract'):
-	tipe_mapping = {
-		'Bahan Bakar': 'outstanding_amount_bahan_bakar',
-		'Perjalanan Dinas': 'outstanding_amount_perjalanan_dinas',
-		'Kas': 'outstanding_amount_kas',
-		'Dana Cadangan': 'outstanding_amount_dana_cadangan'
-	}
-
-	tipe_table_map = {
-		'Bahan Bakar': 'pdo_bahan_bakar',
-		'Perjalanan Dinas': 'pdo_perjalanan_dinas',
-		'Kas': 'pdo_kas',
-	}
-
-	if tipe_pdo not in tipe_mapping:
-		frappe.log_error(f"Unknown tipe_pdo: {tipe_pdo}", "Payment Voucher Kas Outstanding Update")
-		return
-
-	if tipe_pdo == "Dana Cadangan":
-		# Pemakaian Dana Cadangan seluruhnya dicatat di luar PDO (NON PDO) oleh
-		# catat_dana_cadangan_ke_non_pdo, jadi outstanding Dana Cadangan tidak
-		# ikut dikurangi (dan tidak dikembalikan saat cancel).
-		return
-
-	outstanding_field = tipe_mapping[tipe_pdo]
-	try:
-		pdo = frappe.get_doc("Permintaan Dana Operasional", pdo_name)
-
-		# Cek penerima dari payment_voucher_kas_pdo row yang cocok
-		if operation == 'subtract':
-			penerima = None
-			debit_to = None
-			for row in self.get('payment_voucher_kas_pdo', []):
-				if row.no_pdo == pdo_name and row.tipe_pdo == tipe_pdo:
-					penerima = getattr(row, 'penerima', None)
-					debit_to = getattr(row, 'debit_to', None)
-					break
-
-			# Baris gabungan per nama barang penerimanya lebih dari satu sehingga
-			# sengaja dikosongkan. Begitu juga baris per pengguna Bahan Bakar kategori
-			# Biaya Umum / Operasional, yang isinya kendaraan dan bukan pegawai. Tanpa
-			# penerima tidak ada yang bisa dicocokkan ke tabel PDO, jadi lewati
-			# pengecekannya dan lanjut ke pengurangan outstanding biasa —
-			# kelebihannya tetap dilempar ke non-PDO.
-			penerima_doc = frappe.get_doc("Employee", penerima) if penerima else None
-			penerima_name = penerima_doc.employee_name if penerima_doc else None
-
-			table_name = tipe_table_map.get(tipe_pdo)
-			if penerima_name and table_name:
-				employees_in_pdo = [getattr(r, 'employee', None) for r in pdo.get(table_name, [])]
-				if penerima_name not in employees_in_pdo:
-					# Penerima tidak terdaftar di tabel PDO → langsung non-PDO
-					jabatan = None
-					try:
-						emp_doc = penerima_doc
-						jabatan = emp_doc.designation
-					except Exception:
-						print("GAGAL {}".format(penerima_name))
-						pass
-					add_to_non_pdo(self, pdo_doc=pdo, employee=penerima, jabatan=jabatan,
-						debit_to=debit_to, amount=amount,
-						reason=f"Penerima {penerima_name} tidak terdaftar di {tipe_pdo} PDO {pdo_name}")
-					pdo.flags.ignore_permissions = True
-					pdo.flags.ignore_validate = True
-					pdo.flags.ignore_mandatory = True
-					pdo.save()
-					return
-			elif penerima_name and tipe_pdo == "Dana Cadangan" and pdo.outstanding_amount_dana_cadangan == 0:
-				jabatan = None
-				try:
-					emp_doc = penerima_doc
-					jabatan = emp_doc.designation
-				except Exception:
-					print("GAGAL {}".format(penerima_name))
-					pass
-				add_to_non_pdo(self, pdo_doc=pdo, employee=penerima, jabatan=jabatan,
-					debit_to=debit_to, amount=amount,
-					reason=f"Penerima {penerima_name} tidak terdaftar di {tipe_pdo} PDO {pdo_name}")
-				pdo.flags.ignore_permissions = True
-				pdo.flags.ignore_validate = True
-				pdo.flags.ignore_mandatory = True
-				pdo.save()
-				return
+# Outstanding per tipe di PDO. Dana Cadangan tidak di sini: pemakaiannya
+# seluruhnya dicatat ke NON PDO oleh catat_dana_cadangan_ke_non_pdo.
+TIPE_OUTSTANDING = {
+	"Bahan Bakar": ("pdo_bahan_bakar", "outstanding_amount_bahan_bakar", "grand_total_bahan_bakar"),
+	"Perjalanan Dinas": ("pdo_perjalanan_dinas", "outstanding_amount_perjalanan_dinas", "grand_total_perjalanan_dinas"),
+	"Kas": ("pdo_kas", "outstanding_amount_kas", "grand_total_kas"),
+}
 
 
-		current_outstanding = getattr(pdo, outstanding_field, 0) or 0
+def keterangan_di_luar_pdo(tipe_pdo, pv_name):
+	"""Isi kolom Kebutuhan baris NON PDO yang dibuat PV ini untuk satu tipe.
 
-		if operation == 'subtract':
-			new_outstanding = current_outstanding - amount
-		else:  # add
-			new_outstanding = current_outstanding + amount
+	Dipakai kembalikan_outstanding_per_tipe untuk menemukan dan menghapus baris
+	itu lagi saat PV dibatalkan.
+	"""
+	return f"Di luar PDO {tipe_pdo} {pv_name}"
 
-		overflow = 0
-		if new_outstanding < 0:
-			overflow = -new_outstanding
-			new_outstanding = 0
 
-		if overflow > 0:
-			setattr(pdo, outstanding_field, new_outstanding)
-			employee, jabatan = get_employee_from_tipe(pdo, tipe_pdo)
-			add_to_non_pdo(self, pdo_doc=pdo, employee=employee, jabatan=jabatan, debit_to=None,
-				amount=overflow, reason=f"Selisih outstanding {tipe_pdo}")
-			pdo.flags.ignore_permissions = True
-			pdo.flags.ignore_validate = True
-			pdo.flags.ignore_mandatory = True
-			pdo.save()
-		else:
-			pdo.db_set(outstanding_field, new_outstanding)
+def baris_per_pdo_tipe(self):
+	per_tipe = {}
+	for row in self.get("payment_voucher_kas_pdo") or []:
+		if row.no_pdo and row.tipe_pdo in TIPE_OUTSTANDING:
+			per_tipe.setdefault((row.no_pdo, row.tipe_pdo), []).append(row)
 
-	except Exception as e:
-		frappe.log_error(
-			message=frappe.get_traceback(),
-			title=f"Error updating PDO {pdo_name} outstanding"
-		)
-		frappe.throw(_("Failed to update outstanding amount: {0}").format(str(e)))
+	return per_tipe
+
+
+def baris_di_luar_pdo(pdo, table_name, row):
+	"""Baris PV yang seluruh nominalnya di luar PDO.
+
+	Baris yang ditambah manual (tanpa pdo_child_name), atau penerimanya tidak
+	terdaftar di tabel tipe itu di PDO. Baris tanpa penerima (gabungan per nama
+	barang, atau pengguna Bahan Bakar berupa kendaraan) tidak bisa dicocokkan,
+	jadi dianggap terdaftar.
+	"""
+	if not row.pdo_child_name:
+		return True
+
+	if not row.penerima:
+		return False
+
+	nama = frappe.db.get_value("Employee", row.penerima, "employee_name")
+	terdaftar = {r.get("employee") for r in pdo.get(table_name) or []}
+	return not ({row.penerima, nama} & terdaftar)
+
+
+def tambah_baris_non_pdo(pdo, employee, amount, keterangan):
+	designation = frappe.db.get_value("Employee", employee, "designation") if employee else None
+	pdo.append("pdo_non_pdo", {
+		"employee": employee,
+		"designation": designation,
+		"needs": keterangan,
+		"qty": 1,
+		"price": amount,
+		"total": amount,
+		"revised_qty": 1,
+		"revised_price": amount,
+		"revised_total": amount,
+	})
+
+
+def kurangi_outstanding_per_tipe(self):
+	"""Kurangi outstanding per tipe di PDO saat Realisasi PDO disubmit.
+
+	Yang dikurangkan total baris PV per PDO + tipe, bukan Paid Amount PV: dulu
+	Paid Amount dikurangkan sekali per baris, ditambah sekali lagi lewat header
+	PDO, sehingga PV berbaris banyak menghabiskan outstanding berlipat.
+
+	Yang tidak muat di outstanding, dan baris yang seluruhnya di luar PDO
+	(baris_di_luar_pdo), dicatat ke tabel NON PDO dengan Kebutuhan dari
+	keterangan_di_luar_pdo.
+	"""
+	for (no_pdo, tipe_pdo), rows in baris_per_pdo_tipe(self).items():
+		table_name, outstanding_field, _grand = TIPE_OUTSTANDING[tipe_pdo]
+		pdo = frappe.get_doc("Permintaan Dana Operasional", no_pdo)
+		keterangan = keterangan_di_luar_pdo(tipe_pdo, self.name)
+
+		non_pdo = []
+		dalam_pdo = 0
+		penerima_dalam = None
+		for row in rows:
+			if baris_di_luar_pdo(pdo, table_name, row):
+				non_pdo.append((row.penerima, flt(row.total)))
+			else:
+				dalam_pdo += flt(row.total)
+				penerima_dalam = penerima_dalam or row.penerima
+
+		sisa = flt(pdo.get(outstanding_field)) - dalam_pdo
+		if sisa < 0:
+			# Kelebihan di atas anggaran.
+			non_pdo.append((penerima_dalam, -sisa))
+			sisa = 0
+
+		if not non_pdo:
+			pdo.db_set(outstanding_field, sisa)
+			continue
+
+		pdo.set(outstanding_field, sisa)
+		for employee, amount in non_pdo:
+			tambah_baris_non_pdo(pdo, employee, amount, keterangan)
+
+		simpan_pdo_tanpa_validasi(pdo)
+
+
+def kembalikan_outstanding_per_tipe(self):
+	"""Kebalikan kurangi_outstanding_per_tipe, dipanggil saat PV dibatalkan.
+
+	Yang dikembalikan ke outstanding hanya bagian yang dulu memang mengurangi
+	outstanding: total baris dikurangi yang tercatat di NON PDO. Baris NON PDO
+	milik PV ini dihapus. PV lama yang disubmit sebelum ada penanda Kebutuhan
+	tidak punya baris yang bisa dikenali, jadi seluruh totalnya dikembalikan,
+	dibatasi Grand Total tipe itu.
+	"""
+	for (no_pdo, tipe_pdo), rows in baris_per_pdo_tipe(self).items():
+		_table, outstanding_field, grand_total_field = TIPE_OUTSTANDING[tipe_pdo]
+		pdo = frappe.get_doc("Permintaan Dana Operasional", no_pdo)
+		keterangan = keterangan_di_luar_pdo(tipe_pdo, self.name)
+
+		lama = [r for r in pdo.get("pdo_non_pdo") or [] if r.needs == keterangan]
+		kembali = sum(flt(row.total) for row in rows) - sum(flt(r.total) for r in lama)
+
+		outstanding = flt(pdo.get(outstanding_field)) + max(kembali, 0)
+		grand_total = flt(pdo.get(grand_total_field))
+		if grand_total:
+			outstanding = min(outstanding, grand_total)
+
+		if not lama:
+			pdo.db_set(outstanding_field, outstanding)
+			continue
+
+		pdo.set(outstanding_field, outstanding)
+		for row in lama:
+			pdo.remove(row)
+
+		simpan_pdo_tanpa_validasi(pdo)
 
 def keterangan_dana_cadangan(pv_name):
 	"""Isi kolom Kebutuhan baris NON PDO hasil pemakaian Dana Cadangan.
@@ -1726,8 +1695,8 @@ def baris_dana_cadangan_per_pdo(self):
 
 
 def simpan_pdo_tanpa_validasi(pdo):
-	# Sama dengan pencatatan kelebihan plafon ke NON PDO di
-	# update_outstanding_amount_per_tipe.
+	# PDO sudah tersubmit: yang berubah hanya tabel NON PDO dan outstanding,
+	# jadi validasi dan field wajib PDO tidak perlu dijalankan ulang.
 	pdo.flags.ignore_permissions = True
 	pdo.flags.ignore_validate = True
 	pdo.flags.ignore_mandatory = True
