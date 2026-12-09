@@ -1887,7 +1887,12 @@ def validate_nama_rekening(doc, method):
         if nama:
             doc.nama_pemilik_rekening = nama
 
-    if doc.no_rekening_asal and not doc.nama_rekening_asal:
+    # nama_rekening_asal belum dibuat sebagai field; lewati sampai ada
+    if (
+        doc.meta.has_field("nama_rekening_asal")
+        and doc.no_rekening_asal
+        and not doc.get("nama_rekening_asal")
+    ):
         nama = frappe.db.get_value(
             "Bank Account",
             {"bank_account_no": doc.no_rekening_asal},
