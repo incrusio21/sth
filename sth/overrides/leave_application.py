@@ -21,6 +21,27 @@ class LeaveApplication(LeaveApplication):
 		# frappe.throw(str(frappe.session))
 		pass
 
+	def validate(self):
+		super().validate()
+		self.validate_lampiran_wajib()
+
+	def validate_lampiran_wajib(self):
+		# Leave Type bercentang Wajib Lampiran (izin sakit) harus disertai file
+		# pendukung. Pengajuan yang ditolak/dibatalkan tidak perlu lampiran.
+		if self.lampiran or self.status in ("Rejected", "Cancelled"):
+			return
+
+		if not frappe.get_meta("Leave Type").has_field("wajib_lampiran"):
+			return
+
+		if frappe.db.get_value("Leave Type", self.leave_type, "wajib_lampiran"):
+			frappe.throw(
+				frappe._("Leave Type {0} wajib melampirkan file pendukung (mis. surat dokter) di field {1}.").format(
+					frappe.bold(self.leave_type), frappe.bold(frappe._("Lampiran Pendukung"))
+				),
+				title=frappe._("Lampiran Wajib"),
+			)
+
 	def validate_dates_across_allocation(self):
 		# Tipe Tanpa Allocation memang tidak punya Leave Allocation, jadi tidak
 		# ada periode alokasi yang perlu dicocokkan.
