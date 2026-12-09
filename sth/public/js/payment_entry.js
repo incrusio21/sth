@@ -1570,7 +1570,7 @@ async function set_ft_service(frm) {
 		frm.set_value(
 			'ft_service',
 			from_bank !== to_bank
-				? 'Online Domestic Transfer'
+				? 'BI FAST by Account Number'
 				: 'InHouse Transfer'
 		);
 
