@@ -33,7 +33,10 @@ function check_and_set_leave_type(frm) {
         frappe.db.get_value('Employee', frm.doc.employee, 'designation', function(r) {
 			console.log(r.designation)
             if (r && r.designation === "NS30") {
-                frm.set_value('leave_type', 'OFF Hari Ke 7');
+                // Leave Type OFF hari ke-7 dicari lewat kode L, bukan nama.
+                frappe.db.get_value('Leave Type', { status_code: 'L' }, 'name').then(({ message }) => {
+                    if (message?.name) frm.set_value('leave_type', message.name);
+                });
                 
                 frm.set_df_property('leave_type', 'read_only', 1);
             } else {

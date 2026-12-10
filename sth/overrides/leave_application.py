@@ -1,6 +1,8 @@
 import frappe
 from hrms.hr.doctype.leave_application.leave_application import LeaveApplication, get_leave_allocation_records, get_allocation_expiry_for_cf_leaves, get_leaves_for_period, get_remaining_leaves, get_leave_allocation_records, get_leaves_pending_approval_for_period, get_leave_approver, get_leave_balance_on
 from datetime import date
+
+from sth.hr_customize.kode_leave_type import KODE_CUTI, berkode
 import datetime
 from frappe.utils import (
 	add_days,
@@ -173,7 +175,7 @@ def get_leave_balance_on_custom(
 	cuti_bersama = 0
 
 	# Deduct cuti bersama from balance if leave type is Cuti
-	if leave_type == "Cuti" and allocation.get("from_date"):
+	if berkode(leave_type, KODE_CUTI) and allocation.get("from_date"):
 		cuti_bersama = get_cuti_bersama_in_period(
 			employee=employee,
 			from_date=allocation.from_date,
@@ -222,7 +224,7 @@ def get_leave_details_custom(employee, date, for_salary_slip=False):
 		leaves_pending = get_leaves_pending_approval_for_period(employee, d, allocation.from_date, to_date)
 		expired_leaves = allocation.total_leaves_allocated - (remaining_leaves + leaves_taken)
 		cuti_bersama = 0
-		if d  == "Cuti" and date:
+		if berkode(d, KODE_CUTI) and date:
 			cuti_bersama = get_cuti_bersama_in_period(
 				employee=employee,
 				from_date=date,

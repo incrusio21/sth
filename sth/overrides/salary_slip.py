@@ -35,16 +35,14 @@ from frappe.model.mapper import get_mapped_doc
 
 LEAVE_CODE_MAP = "leave_code_map"
 
-# status_code Leave Type. Slip mencari Leave Type lewat kode, bukan nama,
-# supaya nama Leave Type bebas diganti.
-KODE_PERJALANAN_DINAS = "PD"
-KODE_CUTI = "C"
-KODE_OFF_HARI_KE_7 = "L"
-
-
-def leave_type_berkode(kode):
-	"""Nama Leave Type ber-status_code `kode`. Minimal satu isi supaya isin() tetap sah."""
-	return frappe.get_all("Leave Type", filters={"status_code": kode}, pluck="name") or [""]
+# Slip mencari Leave Type lewat kode, bukan nama, supaya nama Leave Type bebas
+# diganti. KODE_PERJALANAN_DINAS tetap diekspor dari sini untuk travel_request.
+from sth.hr_customize.kode_leave_type import (
+	KODE_CUTI,
+	KODE_OFF_HARI_KE_7,
+	KODE_PERJALANAN_DINAS,
+	leave_type_berkode,
+)
 
 # component_type Employee Payment Log beban perusahaan dari Daftar BPJS
 BPJS_PERUSAHAAN = "BPJS Perusahaan"
@@ -1006,7 +1004,7 @@ class SalarySlip(SalarySlip):
 				& (Attendance.employee == self.employee)
 				& (Attendance.docstatus == 1)
 				& (
-					(Attendance.status.isin(["7th Day Off", "OFF Hari Ke 7"]))
+					(Attendance.status.isin(["7th Day Off", *leave_type_berkode(KODE_OFF_HARI_KE_7)]))
 					| (Attendance.leave_type.isin(leave_type_berkode(KODE_OFF_HARI_KE_7)))
 				)
 			)

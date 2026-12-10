@@ -6,6 +6,8 @@ from frappe import _
 from hrms.hr.doctype.leave_application.leave_application import get_leave_allocation_records
 from frappe.utils import flt, cint, getdate, nowdate, get_last_day, add_days
 
+from sth.hr_customize.kode_leave_type import KODE_CUTI, berkode
+
 def execute(filters=None):
 	conditions = get_condition(filters)
 	columns = get_columns(filters)
@@ -39,7 +41,7 @@ def execute(filters=None):
 			sisa = leave_details["leave_allocation"][leave.jenis_izin_cuti]["remaining_leaves"]
 
 		# Subtract cuti bersama within the allocation period
-		if leave.jenis_izin_cuti == "Cuti":
+		if berkode(leave.jenis_izin_cuti, KODE_CUTI):
 			cuti_bersama_used = get_cuti_bersama_in_period(
 				employee=leave.employee,
 				from_date=leave.tgl_awal,

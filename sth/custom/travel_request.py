@@ -1,7 +1,7 @@
 import frappe
 from datetime import date, timedelta
 
-from sth.overrides.salary_slip import KODE_PERJALANAN_DINAS
+from sth.hr_customize.kode_leave_type import KODE_PERJALANAN_DINAS
 
 def create_employee_advance(self, method):
 	company = frappe.get_doc("Company", self.company)
