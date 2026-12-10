@@ -4,6 +4,11 @@
 import frappe
 from erpnext.controllers.taxes_and_totals import init_landed_taxes_and_totals
 from erpnext.stock.doctype.stock_entry.stock_entry import StockEntry
+from erpnext.setup.doctype.item_group.item_group import get_item_group_defaults
+from erpnext.setup.doctype.brand.brand import get_brand_defaults
+from erpnext.stock.get_item_details import get_default_cost_center
+
+from sth.controllers.item_default_unit import get_item_default
 
 from sth.accounting_sth.doctype.sth_accounting_settings.sth_accounting_settings import (
     KOLOM_AKUN_PERSEDIAAN,
@@ -11,6 +16,22 @@ from sth.accounting_sth.doctype.sth_accounting_settings.sth_accounting_settings 
 )
 
 class StockEntry(StockEntry):
+    @frappe.whitelist()
+    def get_item_details(self, args=None, for_update=False):
+        # ERPNext menggabung Item Default lewat join company saja, jadi dengan
+        # beberapa baris per unit yang terambil baris sembarang. Akun dan cost
+        # center diambil ulang dari baris unit Stock Entry ini.
+        ret = super().get_item_details(args, for_update)
+        item_code = (args or {}).get("item_code")
+        default = get_item_default(item_code, self.company, self.get("unit"))
+        item_group_defaults = get_item_group_defaults(item_code, self.company)
+        brand_defaults = get_brand_defaults(item_code, self.company)
+        ret["expense_account"] = default.get("expense_account") or item_group_defaults.get("expense_account")
+        ret["cost_center"] = get_default_cost_center(
+            args, default, item_group_defaults, brand_defaults, self.company
+        )
+        return ret
+
     def calculate_rate_and_amount(self, reset_outgoing_rate=True, raise_error_if_no_rate=True):
         self.set_basic_rate(reset_outgoing_rate, False)
         init_landed_taxes_and_totals(self)

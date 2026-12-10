@@ -3,6 +3,8 @@ import frappe
 from frappe import _
 from frappe.utils import flt
 
+from sth.controllers.item_default_unit import get_item_default
+
 # Akun penjualan asset. Dicari lewat nomor akun, bukan nama, karena nama akun
 # selalu berakhiran singkatan company (mis. "9190201 - ... - TML").
 AKUN_DISPOSAL = "9190201"
@@ -177,22 +179,14 @@ def validate_penjualan_asset(self, method=None):
 
 
 @frappe.whitelist()
-def get_item_default_accounts(item_code, company):
-	"""Income dan expense account dari Item Default untuk company tertentu.
+def get_item_default_accounts(item_code, company, unit=None):
+	"""Income dan expense account dari Item Default untuk company + unit
+	(baris unitnya, kalau tidak ada baris company tanpa Unit).
 
 	Balikan selalu punya kedua key, isinya None kalau belum diisi — dipakai sisi
 	client untuk memperingatkan sejak item dipilih, bukan menunggu save ditolak.
 	"""
-	default = frappe.db.get_value(
-		"Item Default",
-		{
-			"parent": item_code,
-			"parenttype": "Item",
-			"company": company,
-		},
-		["expense_account", "income_account"],
-		as_dict=True
-	) or frappe._dict()
+	default = get_item_default(item_code, company, unit)
 
 	return {
 		"income_account": default.income_account,
@@ -212,7 +206,7 @@ def set_account_from_item_default(doc):
 		if not item.item_code:
 			continue
 
-		default = get_item_default_accounts(item.item_code, doc.company)
+		default = get_item_default_accounts(item.item_code, doc.company, doc.get("unit"))
 
 		kosong = [
 			label for label, akun in (

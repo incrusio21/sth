@@ -85,7 +85,7 @@ function cek_item_default_account(frm, cdt, cdn) {
 
 	frappe.xcall(
 		'sth.sales_sth.custom.sales_invoice.get_item_default_accounts',
-		{ item_code: baris.item_code, company: frm.doc.company }
+		{ item_code: baris.item_code, company: frm.doc.company, unit: frm.doc.unit }
 	).then(function (akun) {
 		let kosong = [];
 		if (!akun.income_account) kosong.push(__('Income Account'));

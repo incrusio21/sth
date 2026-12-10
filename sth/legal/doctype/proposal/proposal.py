@@ -27,7 +27,9 @@ from erpnext.manufacturing.doctype.blanket_order.blanket_order import (
 	validate_against_blanket_order,
 )
 from erpnext.setup.doctype.item_group.item_group import get_item_group_defaults
-from erpnext.stock.doctype.item.item import get_item_defaults, validate_end_of_life
+from erpnext.stock.doctype.item.item import validate_end_of_life
+
+from sth.controllers.item_default_unit import get_item_defaults
 from erpnext.stock.stock_balance import get_ordered_qty, update_bin_qty
 from erpnext.stock.utils import get_bin
 from erpnext.subcontracting.doctype.subcontracting_bom.subcontracting_bom import (
@@ -545,7 +547,7 @@ def get_mapped_purchase_invoice(source_name, target_doc=None, ignore_permissions
 		target.base_amount = target.amount * flt(source_parent.conversion_rate)
 		target.pecah_amount = 1
 
-		item = get_item_defaults(target.item_code, source_parent.company)
+		item = get_item_defaults(target.item_code, source_parent.company, source_parent.get("unit"))
 		item_group = get_item_group_defaults(target.item_code, source_parent.company)
 		target.cost_center = (
 			obj.cost_center

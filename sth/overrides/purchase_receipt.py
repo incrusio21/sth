@@ -8,6 +8,7 @@ from frappe.utils import cint, flt
 from frappe import _, bold
 
 from erpnext.stock.doctype.purchase_receipt.purchase_receipt import PurchaseReceipt
+from sth.controllers.item_default_unit import get_item_default
 from erpnext.accounts.general_ledger import (
 	make_gl_entries,
 	make_reverse_gl_entries,
@@ -574,10 +575,7 @@ def make_gl_entries_for_non_stock_items(doc, cancel=False):
 		if item.asset_category:
 			debit_account = _get_fixed_asset_account(item.asset_category, doc.company)
 		else:
-			item_doc = frappe.get_doc("Item", item.item_code)
-			for row in item_doc.item_defaults:
-				if row.company == doc.company:
-					debit_account = row.expense_account
+			debit_account = get_item_default(item.item_code, doc.company, doc.get("unit")).get("expense_account")
 
 		if not debit_account:
 			frappe.throw(

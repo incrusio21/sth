@@ -3,6 +3,7 @@
 
 from sth.custom import method_ambil_account
 from sth.legal import get_legal_settings
+from sth.controllers.item_default_unit import get_item_default
 from sth.legal.custom.tax_validation import set_pajak_purchase_invoice
 from sth.legal.custom.potongan_uang_muka_dp import siapkan_potongan_saat_mapping
 
@@ -513,15 +514,14 @@ class BAPP(BuyingController):
 		)
 
 	def _get_item_code_account(self,item_code, item_idx):
-		item_doc = frappe.get_doc("Item", item_code)
-		for row in item_doc.get("item_defaults"):
-			if row.company == self.company:
-				if not row.expense_account:
-					frappe.throw(
-						_("Baris {0}: Barang <b>{1}</b> — field <b>Expense Account</b> kosong "
-						  "untuk Company <b>{2}</b>.").format(item_idx, item_code, self.company)
-					)
-				return row.expense_account
+		row = get_item_default(item_code, self.company, self.get("unit"))
+		if row.get("name"):
+			if not row.expense_account:
+				frappe.throw(
+					_("Baris {0}: Barang <b>{1}</b> — field <b>Expense Account</b> kosong "
+					  "untuk Company <b>{2}</b>.").format(item_idx, item_code, self.company)
+				)
+			return row.expense_account
 
 
 		frappe.throw(

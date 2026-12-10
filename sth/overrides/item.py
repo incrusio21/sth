@@ -1,8 +1,16 @@
 import frappe
-from erpnext.stock.doctype.item.item import Item
+from erpnext.stock.doctype.item.item import Item, validate_item_default_company_links
 from frappe import _
 
+from sth.controllers.item_default_unit import validate_baris_item_defaults
+
 class Item(Item):    
+	def validate_item_defaults(self):
+		# Satu company boleh beberapa baris asal unitnya beda, lihat
+		# sth/controllers/item_default_unit.py
+		validate_baris_item_defaults(self.item_defaults)
+		validate_item_default_company_links(self.item_defaults)
+
 	def autoname(self):
 		if not self.item_code:
 			self.name = self.generate_item_code()
@@ -107,18 +115,6 @@ def cek_status(self,method):
 				self.workflow_state = "Butuh Persetujuan 1"
 		else:
 			self.disabled = 0 
-
-	seen_companies = set()
-	to_remove = []
-	
-	for idx, row in enumerate(self.item_defaults):
-		if row.company in seen_companies:
-			to_remove.append(idx)
-		else:
-			seen_companies.add(row.company)
-	
-	for idx in reversed(to_remove):
-		self.item_defaults.remove(self.item_defaults[idx])
 
 
 

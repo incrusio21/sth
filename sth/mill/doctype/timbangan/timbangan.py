@@ -9,6 +9,7 @@ from sth.mill.doctype.tbs_ledger_entry.tbs_ledger_entry import create_tbs_ledger
 from sth.mill.doctype.data_tbs.data_tbs import hitung_ulang_setelah_timbangan
 from sth.mill.rekap_sounding import hitung_ulang_setelah_timbangan as hitung_ulang_sounding_setelah_timbangan
 from sth.custom.api import submit_after_insert, USER_API
+from sth.controllers.item_default_unit import get_item_default
 from frappe import _, delete_doc
 from frappe.model.mapper import get_mapped_doc
 
@@ -1208,10 +1209,9 @@ def make_delivery_note(source_name, do_no=None, qty=None, target_doc=None):
 
 	for row in doclist.items:
 		if row.item_code:
-			item_doc = frappe.get_doc("Item", row.item_code)
-			for row_item in item_doc.item_defaults:
-				if row_item.company == doclist.company:
-					row.warehouse = row_item.default_warehouse
+			default = get_item_default(row.item_code, doclist.company, doclist.get("unit"))
+			if default.get("name"):
+				row.warehouse = default.default_warehouse
 	
 	return doclist
 

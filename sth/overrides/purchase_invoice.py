@@ -5,6 +5,7 @@ import json
 
 import frappe
 import erpnext
+from sth.controllers.item_default_unit import get_item_default
 from frappe import _, throw
 from frappe.query_builder.functions import Sum
 from frappe.utils import cint, flt, getdate, get_link_to_form
@@ -197,10 +198,9 @@ class SthPurchaseInvoice(PurchaseInvoice):
 				and self.voucher_type != "Non Voucher Match"
 			):
 				for item in self.items:
-					doc_item = frappe.get_doc("Item", item.item_code)
-					for row_item in doc_item.item_defaults:
-						if self.company == row_item.company:
-							item.expense_account = row_item.expense_account
+					default = get_item_default(item.item_code, self.company, self.get("unit"))
+					if default.get("name"):
+						item.expense_account = default.expense_account
 
 		if self.voucher_type == "Non Voucher Match":
 			for row in self.non_voucher_match:

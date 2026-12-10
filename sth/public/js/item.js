@@ -1,4 +1,18 @@
 frappe.ui.form.off("Item")
+// Unit di Item Defaults hanya unit milik company barisnya. Ganti company
+// mengosongkan Unit supaya tidak tertinggal unit company lain.
+frappe.ui.form.on("Item", {
+	setup(frm) {
+		frm.set_query("unit", "item_defaults", (doc, cdt, cdn) => {
+			return { filters: { company: locals[cdt][cdn].company } };
+		});
+	},
+});
+frappe.ui.form.on("Item Default", {
+	company(frm, cdt, cdn) {
+		if (locals[cdt][cdn].unit) frappe.model.set_value(cdt, cdn, "unit", null);
+	},
+});
 frappe.ui.form.on("Item", {
 	valuation_method(frm) {
 		if (!frm.is_new() && frm.doc.valuation_method === "Moving Average") {

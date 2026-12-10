@@ -1151,16 +1151,14 @@ def get_gudang_transit(company, item_codes):
 
 def get_sumber_stok(item_codes, company, unit=None):
 	"""Pasangan item dan gudangnya. Gudang diambil dari Default Warehouse pada
-	Item Defaults baris company ini. Kalau Unit diisi, gudang milik unit lain
-	dibuang — diam-diam memakai gudang unit lain bikin angkanya kelihatan
-	wajar padahal salah unit."""
+	Item Defaults baris company + unit ini (kalau unit itu tidak punya baris,
+	baris company tanpa Unit). Gudang milik unit lain tetap dibuang — diam-diam
+	memakai gudang unit lain bikin angkanya kelihatan wajar padahal salah unit."""
+	from sth.controllers.item_default_unit import get_item_default
+
 	pasangan = []
 	for item_code in item_codes:
-		gudang = frappe.db.get_value(
-			"Item Default",
-			{"parent": item_code, "parenttype": "Item", "company": company},
-			"default_warehouse",
-		)
+		gudang = get_item_default(item_code, company, unit).get("default_warehouse")
 		if not gudang:
 			continue
 		if unit and frappe.db.get_value("Warehouse", gudang, "unit") != unit:

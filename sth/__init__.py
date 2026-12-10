@@ -8,6 +8,10 @@ from frappe.query_builder import Tuple
 
 from erpnext.controllers import status_updater
 from sth.overrides import user_permissions
+from sth.controllers import item_default_unit
+
+# Item Defaults per company + unit, lihat sth/controllers/item_default_unit.py
+item_default_unit.install()
 
 status_updater.status_map["Proposal"] = [
 	["Draft", None],
