@@ -488,3 +488,143 @@ def test_payment_entry_before_cancel(name):
             "message": str(e),
             "document_status": doc.docstatus
         }
+
+
+
+@frappe.whitelist()
+def get_payroll_employee_preview(
+    debit_bank_name,
+    debit_account_no=None,
+    amount=1000000
+):
+    
+    import frappe
+
+    amount = int(amount)
+
+    # Ambil bank pengirim berdasarkan nama atau ID Bank
+    debit_bank = frappe.db.get_value(
+        "Bank",
+        {"bank_name": ["like", f"%{debit_bank_name}%"]},
+        ["name", "bank_name", "bank_code"],
+        as_dict=True
+    )
+
+    if not debit_bank:
+        debit_bank = frappe.db.get_value(
+            "Bank",
+            debit_bank_name,
+            ["name", "bank_name", "bank_code"],
+            as_dict=True
+        )
+
+    if not debit_bank:
+        return {
+            "success": False,
+            "error": "Bank pengirim tidak ditemukan",
+            "debit_bank_name": debit_bank_name
+        }
+
+    employees = frappe.get_all(
+        "Employee",
+        filters={
+            "unit": "TJHO",
+            "nama_bank": ["is", "set"]
+        },
+        fields=[
+            "name",
+            "employee_name",
+            "bank_ac_no",
+            "nama_bank"
+        ],
+        order_by="employee_name asc",
+        limit_page_length=0
+    )
+
+    rows = []
+    errors = []
+
+    for employee in employees:
+        bank = frappe.db.get_value(
+            "Bank",
+            employee.nama_bank,
+            ["name", "bank_name", "bank_code"],
+            as_dict=True
+        )
+
+        if not bank:
+            errors.append({
+                "employee": employee.name,
+                "employee_name": employee.employee_name,
+                "error": "Bank tidak ditemukan",
+                "nama_bank": employee.nama_bank
+            })
+            continue
+
+        same_bank = bank.name == debit_bank.name
+        ft_service = "IBU" if same_bank else "OBU"
+
+        row = {
+            "employee": employee.name,
+            "employee_name": employee.employee_name,
+            "to_acc_no": employee.bank_ac_no,
+            "nama_bank": bank.bank_name,
+            "to_acc_bank_code": (
+                None if same_bank else bank.bank_code
+            ),
+            "transfer_currency": "IDR",
+            "transfer_amount": amount,
+            "ft_service": ft_service,
+            "transaction_remark": (
+                "Trf InHouse" if same_bank else "Trf Online"
+            ),
+            "bank_found": True,
+            "same_bank": same_bank
+        }
+
+        if not employee.bank_ac_no:
+            errors.append({
+                "employee": employee.name,
+                "employee_name": employee.employee_name,
+                "error": "Nomor rekening kosong"
+            })
+
+        if not same_bank and not bank.bank_code:
+            errors.append({
+                "employee": employee.name,
+                "employee_name": employee.employee_name,
+                "error": "Bank Code kosong",
+                "nama_bank": bank.bank_name
+            })
+
+        rows.append(row)
+
+    return {
+        "success": True,
+        "summary": {
+            "unit": "TJHO",
+            "debit_bank": debit_bank.bank_name,
+            "debit_bank_code": debit_bank.bank_code,
+            "debit_account_no": debit_account_no,
+            "amount_per_employee": amount,
+            "total_records": len(rows),
+            "total_amount": sum(
+                row["transfer_amount"] for row in rows
+            ),
+            "same_bank": sum(
+                1 for row in rows if row["same_bank"]
+            ),
+            "different_bank": sum(
+                1 for row in rows if not row["same_bank"]
+            ),
+            "IBU": sum(
+                1 for row in rows if row["ft_service"] == "IBU"
+            ),
+            "OBU": sum(
+                1 for row in rows if row["ft_service"] == "OBU"
+            ),
+            "errors": len(errors)
+        },
+        "rows": rows,
+        "errors": errors
+    }
