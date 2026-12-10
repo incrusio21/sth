@@ -88,6 +88,21 @@ frappe.ui.form.on('Transaksi Berulang', {
             return;
         }
 
+        // Company ikut PINV dulu, baru akun-akunnya diambil: semua akun di bawah
+        // dicari per company. Dulu company form dipakai apa adanya, sehingga PINV
+        // company lain menghasilkan akun dari dua company berbeda.
+        frappe.db.get_value('Purchase Invoice', frm.doc.tarik_purchase_invoice, 'company')
+            .then(({ message }) => {
+                const company = message && message.company;
+                if (company && company !== frm.doc.company) {
+                    return frm.set_value('company', company);
+                }
+            })
+            .then(() => isi_dari_purchase_invoice(frm));
+    },
+});
+
+function isi_dari_purchase_invoice(frm) {
         frappe.db.get_doc('Purchase Invoice', frm.doc.tarik_purchase_invoice)
             .then(pi => {
                 // supplier → nama_vendor
@@ -162,7 +177,9 @@ frappe.ui.form.on('Transaksi Berulang', {
                 });
             });
         isi_jurnal_sewa(frm);
-    },
+}
+
+frappe.ui.form.on('Transaksi Berulang', {
 
     // ─── Hitung otomatis tanggal_mulai dari periode_from ─────────────────────
     // tanggal_mulai mengambil hari dari tanggal_mulai yang sudah ada,

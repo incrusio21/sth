@@ -158,7 +158,7 @@ class TransaksiBerulang(Document):
 
 		supplier_uang_muka_account = ""
 
-		supplier_uang_muka_account = method_ambil_account.ambil_ap_in_transit_procurement("jasa", self.company)
+		supplier_uang_muka_account = method_ambil_account.ambil_ap_in_transit_procurement("jasa", doc.company)
 
 		gl_entries.append(
 			frappe.get_doc({
@@ -502,6 +502,17 @@ def _validate(doc) -> None:
 		frappe.throw(
 			f"Purchase Invoice <b>{doc.tarik_purchase_invoice}</b> belum submitted. "
 			"Hanya PINV yang sudah submitted yang bisa ditarik.",
+			title="Validasi Gagal",
+		)
+
+	pinv_company = doc.tarik_purchase_invoice and frappe.db.get_value(
+		"Purchase Invoice", doc.tarik_purchase_invoice, "company"
+	)
+	if pinv_company and pinv_company != doc.company:
+		frappe.throw(
+			f"Company <b>{doc.company}</b> berbeda dengan company Purchase Invoice "
+			f"<b>{doc.tarik_purchase_invoice}</b> (<b>{pinv_company}</b>). "
+			"Tarik ulang Purchase Invoice supaya company dan akunnya ikut PINV.",
 			title="Validasi Gagal",
 		)
 

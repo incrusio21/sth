@@ -22,7 +22,7 @@ def ambil_ap_in_transit_procurement(tipe, company):
 	if not akun_expense:
 		frappe.throw(
 			_("Account AP in Transit untuk company <b>{0}</b> tidak ditemukan. "
-			  "Pastikan akun tersebut sudah dipasang di Procurement Settings").format(self.company)
+			  "Pastikan akun tersebut sudah dipasang di Procurement Settings").format(company)
 		)
 
 	return akun_expense
@@ -78,7 +78,7 @@ def ambil_hutang_invoice_procurement(tipe, company):
 	if not akun_expense:
 		frappe.throw(
 			_("Account Hutang Invoice untuk company <b>{0}</b> tidak ditemukan. "
-			  "Pastikan akun tersebut sudah dipasang di Procurement Settings").format(self.company)
+			  "Pastikan akun tersebut sudah dipasang di Procurement Settings").format(company)
 		)
 
 	return akun_expense
