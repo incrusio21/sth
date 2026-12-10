@@ -49,9 +49,11 @@ from sth.legal.custom.pembayaran_retensi import (
 )
 from sth.legal.custom.potongan_uang_muka_dp import (
 	DP_MARKER,
+	gl_entries_potongan_dp,
+	hapus_baris_pajak_potongan,
 	isi_potongan_uang_muka,
 	party_potongan,
-	set_potongan_tax_rows,
+	tambah_potongan_ke_advance,
 	validate_cancel_pinv_dp,
 	validate_potongan_uang_muka,
 )
@@ -206,13 +208,14 @@ class SthPurchaseInvoice(PurchaseInvoice):
 					self.cost_center = get_or_create_cost_center(row.kendaraan, self.company)
 
 		self.validate_perhitungan_kud()
+		# Sebelum super().validate(): total potongan harus final waktu bawaan
+		# menghitung total_advance, outstanding, dan jadwal pembayaran.
+		validate_potongan_uang_muka(self)
+		hapus_baris_pajak_potongan(self)
 		super().validate()
 		self.validate_term()
 		self.set_retensi_amount()
 		self.set_retensi_tax_row()
-		validate_potongan_uang_muka(self)
-		if set_potongan_tax_rows(self):
-			self.calculate_taxes_and_totals()
 		self.set_charges_total()
 		self.set_non_voucher_base_amounts()
 		self.set_base_vat_totals()
@@ -777,7 +780,8 @@ class SthPurchaseInvoice(PurchaseInvoice):
 		koreksi_advance_uang_muka_po(self)
 
 		self.total_advance = flt(
-			sum(flt(baris.allocated_amount) for baris in self.get("advances")),
+			sum(flt(baris.allocated_amount) for baris in self.get("advances"))
+			+ flt(self.get("total_potongan_uang_muka")),
 			self.precision("total_advance"),
 		)
 		self.set_grand_total_setelah_dp()
@@ -786,12 +790,18 @@ class SthPurchaseInvoice(PurchaseInvoice):
 	def ambil_potongan_uang_muka(self):
 		"""Isi tabel potongan dari PINV DP Proposal yang lunas dan masih bersisa.
 
-		Baris taxes-nya ikut dibangun supaya grand total di form sudah benar;
+		Total dihitung ulang supaya Grand Total Setelah DP di form sudah benar;
 		DPP PPN/PPh dihitung ulang form lewat recalculate_vat_details.
 		"""
 		isi_potongan_uang_muka(self)
-		if set_potongan_tax_rows(self):
-			self.calculate_taxes_and_totals()
+		hapus_baris_pajak_potongan(self)
+		self.calculate_taxes_and_totals()
+		self.set_grand_total_setelah_dp()
+
+	def calculate_taxes_and_totals(self):
+		"""Bawaan, lalu potongan PINV DP ditambahkan ke total_advance."""
+		super().calculate_taxes_and_totals()
+		tambah_potongan_ke_advance(self)
 
 	def update_against_document_in_jv(self):
 		"""Baris advance yang menunjuk Purchase Order tidak ikut direkonsiliasi.
@@ -1009,6 +1019,11 @@ class SthPurchaseInvoice(PurchaseInvoice):
 		# langsung ke baris credit_to yang sudah ada, jadi barisnya memang sudah
 		# satu tanpa perlu menyentuh baris pembayaran dan write-off di sekitarnya.
 		if gl_entries_uang_muka(self, gl_entries):
+			self.set_transaction_currency_and_rate_in_gl_map(gl_entries)
+
+		# Potongan PINV DP sama polanya: ikut total_advance, jadi grand total
+		# tetap penuh dan baris hutangnya dipotong di sini.
+		if not self.get("pembayaran_retensi") and gl_entries_potongan_dp(self, gl_entries):
 			self.set_transaction_currency_and_rate_in_gl_map(gl_entries)
 
 		return gl_entries

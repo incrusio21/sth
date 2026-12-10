@@ -638,9 +638,10 @@ frappe.ui.form.on("Purchase Invoice", {
 
         // Dihitung dari tabel advances, bukan dari frm.doc.total_advance, supaya
         // tidak bergantung pada urutan handler erpnext yang mengisi total_advance.
+        // Potongan PINV DP ikut mengurangi, sama dengan total_advance di server.
         const total_advance = (frm.doc.advances || []).reduce(
             (total, row) => total + flt(row.allocated_amount), 0
-        )
+        ) + flt(frm.doc.total_potongan_uang_muka)
 
         frm.doc.grand_total_setelah_dp = flt(frm.doc.rounded_total || frm.doc.grand_total) - total_advance
         frm.refresh_field('grand_total_setelah_dp')
@@ -1018,7 +1019,6 @@ function sync_to_taxes(frm) {
         ...build_ppn_tax_rows(frm),
         ...build_ref_tax_rows(frm),
         ...build_retensi_tax_rows(frm),
-        ...build_dp_tax_rows(frm),
     ];
 
     // Menyamakan taxes lama vs baru dulu sebelum menyentuh frm.doc.taxes.
@@ -1032,7 +1032,8 @@ function sync_to_taxes(frm) {
     new_rows.forEach(data => Object.assign(frm.add_child("taxes"), data));
 
     frm.refresh_field("taxes");
-    frm.trigger("calculate_taxes_and_totals");
+    // Grand total berubah, jadi Grand Total Setelah DP ikut dihitung ulang.
+    frm.trigger("calculate_taxes_and_totals").then(() => frm.trigger("set_grand_total_setelah_dp"));
 }
 
 const RETENSI_MARKER = "__from_retensi__";
@@ -1057,28 +1058,9 @@ function build_retensi_tax_rows(frm) {
     }]
 }
 
-const DP_MARKER = "__from_uang_muka_dp__";
-
-// Potongan uang muka DP: satu baris minus per akun uang muka, mengkredit akun
-// yang didebit PINV DP. Sama dengan set_potongan_tax_rows di
-// legal/custom/potongan_uang_muka_dp.py.
-function build_dp_tax_rows(frm) {
-    const per_akun = {};
-    for (const row of frm.doc.potongan_uang_muka || []) {
-        if (!flt(row.potongan) || !row.akun_uang_muka) continue;
-        per_akun[row.akun_uang_muka] = flt(per_akun[row.akun_uang_muka]) + flt(row.potongan);
-    }
-
-    return Object.entries(per_akun).map(([akun, jumlah]) => ({
-        charge_type: "Actual",
-        category: "Total",
-        account_head: akun,
-        tax_amount: -flt(jumlah, precision("total_potongan_uang_muka", frm.doc)),
-        add_deduct_tax: "Add",
-        description: DP_MARKER,
-    }));
-}
-
+// Potongan PINV DP tidak lagi jadi baris taxes: grand total tetap penuh dan
+// potongannya mengurangi Grand Total Setelah DP (server menambahkannya ke
+// total_advance). Baris taxes lama ikut terbuang oleh sync_to_taxes.
 function setup_potongan_uang_muka(frm) {
     const grid = frm.fields_dict.potongan_uang_muka?.grid;
     if (!grid) return;
@@ -1099,9 +1081,28 @@ function setup_potongan_uang_muka(frm) {
     });
 }
 
+// PPN/PPh PINV DP yang ikut terpotong, sebanding potongan terhadap nilai DP.
+// Cuma tampilan, sama dengan hitung_pajak_potongan di server; jurnal tidak memakainya.
+function hitung_pajak_potongan(row) {
+    const rasio = flt(row.nilai_dp) ? flt(row.potongan) / flt(row.nilai_dp) : 0;
+    row.ppn_potongan = flt(flt(row.ppn_pinv_dp) * rasio, precision("ppn_potongan", row));
+    row.pph_potongan = flt(flt(row.pph_pinv_dp) * rasio, precision("pph_potongan", row));
+    row.potongan_termasuk_pajak = flt(
+        flt(row.potongan) + row.ppn_potongan - row.pph_potongan,
+        precision("potongan_termasuk_pajak", row)
+    );
+}
+
 function hitung_total_potongan_uang_muka(frm) {
-    const total = (frm.doc.potongan_uang_muka || []).reduce((sum, r) => sum + flt(r.potongan), 0);
+    const baris = frm.doc.potongan_uang_muka || [];
+    baris.forEach(hitung_pajak_potongan);
+    frm.refresh_field("potongan_uang_muka");
+
+    const total = baris.reduce((sum, r) => sum + flt(r.potongan), 0);
+    const total_pajak = baris.reduce((sum, r) => sum + flt(r.potongan_termasuk_pajak), 0);
     frm.set_value("total_potongan_uang_muka", flt(total, precision("total_potongan_uang_muka", frm.doc)));
+    frm.set_value("total_potongan_termasuk_pajak", flt(total_pajak, precision("total_potongan_termasuk_pajak", frm.doc)));
+    frm.trigger("set_grand_total_setelah_dp");
     // sub_total baru dihitung before_save, jadi di PINV hasil mapping yang belum
     // disimpan masih 0 dan dasar PPN/PPh jadi minus. calculate_sub_total
     // menghitungnya lalu menjalankan recalculate_vat_details.

@@ -13,10 +13,14 @@ Entry-nya menunjuk PINV DP, bukan pesanan — jadi tabel `advances` tidak pernah
 menawarkannya ke PINV termin berikutnya, dan saldo akun uang mukanya menggantung.
 
 Potongannya dicatat di tabel `potongan_uang_muka` PINV termin, satu baris per
-PINV DP, dan dijurnal lewat baris taxes bertanda DP_MARKER bernilai minus (pola
-yang sama dengan retensi):
+PINV DP. Sejak 10 Des 2026 potongan diperlakukan seperti uang muka: grand total
+tetap penuh, potongan ditambahkan ke total_advance sehingga Grand Total Setelah
+DP, outstanding, dan jadwal pembayaran yang berkurang. Jurnalnya:
 
-    K: Akun Uang Muka (akun yang didebit PINV DP)   — hutang termin berkurang
+    K: Akun Uang Muka (akun yang didebit PINV DP)   — baris hutang dipotong sebesar itu
+
+Dulu potongan dijurnal lewat baris taxes DP_MARKER bernilai minus yang ikut
+memotong grand total; baris itu kini dibuang waktu validate.
 
 Keputusan user 9 Des 2026:
 - besar potongan default proporsional: porsi termin DP x nilai item termin ini,
@@ -35,8 +39,9 @@ from frappe.utils import flt
 
 from sth.custom import method_ambil_account
 
-# Penanda baris taxes potongan uang muka DP. Sama dengan DP_MARKER di
-# public/js/purchase_invoice.js.
+# Penanda baris taxes potongan uang muka DP versi lama. Tidak dibangun lagi;
+# masih dikenali supaya draft lama dibersihkan dan PINV submit lama tetap
+# bisa dibatalkan dengan jurnal yang sama.
 DP_MARKER = "__from_uang_muka_dp__"
 
 
@@ -89,7 +94,8 @@ def invoice_dp_proposal(proposal, supplier, company, nama=None):
 		f"""
 		select
 			pi.name, pi.posting_date, pi.currency, pi.outstanding_amount,
-			pi.term_detail, pi.docstatus, pi.supplier, pi.company
+			pi.term_detail, pi.docstatus, pi.supplier, pi.company,
+			pi.total_ppn, pi.total_pph_lainnya
 		from `tabPurchase Invoice` pi
 		where pi.docstatus = 1
 			and pi.is_return = 0
@@ -250,12 +256,30 @@ def isi_potongan_uang_muka(doc):
 				"porsi_dp": d.porsi_dp,
 				"nilai_dp": d.nilai_dp,
 				"sisa_dp": d.sisa_dp,
+				"ppn_pinv_dp": d.total_ppn,
+				"pph_pinv_dp": d.total_pph_lainnya,
 			},
 		)
 		baris.potongan = flt(potongan, baris.precision("potongan"))
 		sisa_tagihan -= baris.potongan
 
 	set_total_potongan(doc)
+
+
+def hitung_pajak_potongan(row):
+	"""PPN/PPh PINV DP yang ikut terpotong, sebanding potongan terhadap nilai DP.
+
+	Hanya tampilan supaya baris potongan terbaca setara dengan tagihan DP yang
+	dibayar (DPP + PPN - PPh). Jurnal dan DPP termin tidak memakai angka ini:
+	pajak DP sudah dijurnal di PINV DP, termin cukup memotong DPP-nya.
+	"""
+	rasio = flt(row.potongan) / flt(row.nilai_dp) if flt(row.nilai_dp) else 0
+	row.ppn_potongan = flt(flt(row.ppn_pinv_dp) * rasio, row.precision("ppn_potongan"))
+	row.pph_potongan = flt(flt(row.pph_pinv_dp) * rasio, row.precision("pph_potongan"))
+	row.potongan_termasuk_pajak = flt(
+		flt(row.potongan) + row.ppn_potongan - row.pph_potongan,
+		row.precision("potongan_termasuk_pajak"),
+	)
 
 
 def siapkan_potongan_saat_mapping(doc):
@@ -265,13 +289,21 @@ def siapkan_potongan_saat_mapping(doc):
 	memotong DPP-nya dengan total potongan.
 	"""
 	isi_potongan_uang_muka(doc)
-	set_potongan_tax_rows(doc)
+	hapus_baris_pajak_potongan(doc)
 
 
 def set_total_potongan(doc):
+	baris = doc.get("potongan_uang_muka") or []
+	for row in baris:
+		hitung_pajak_potongan(row)
+
 	doc.total_potongan_uang_muka = flt(
-		sum(flt(d.potongan) for d in doc.get("potongan_uang_muka") or []),
+		sum(flt(d.potongan) for d in baris),
 		doc.precision("total_potongan_uang_muka"),
+	)
+	doc.total_potongan_termasuk_pajak = flt(
+		sum(flt(d.potongan_termasuk_pajak) for d in baris),
+		doc.precision("total_potongan_termasuk_pajak"),
 	)
 
 
@@ -352,6 +384,8 @@ def validate_potongan_uang_muka(doc):
 		row.posting_date = dp.posting_date
 		row.porsi_dp = dp.porsi_dp
 		row.nilai_dp = dp.nilai_dp
+		row.ppn_pinv_dp = dp.total_ppn
+		row.pph_pinv_dp = dp.total_pph_lainnya
 		row.sisa_dp = flt(dp.nilai_dp - flt(terpakai.get(row.purchase_invoice)), row.precision("sisa_dp"))
 
 		potongan = flt(row.potongan, row.precision("potongan"))
@@ -386,48 +420,124 @@ def validate_potongan_uang_muka(doc):
 		)
 
 
-def baris_pajak_potongan(doc):
-	"""Baris taxes potongan uang muka yang seharusnya ada, satu per akun."""
+def potongan_per_akun(doc):
+	"""Jumlah potongan per akun uang muka, dalam mata uang invoice."""
 	per_akun = {}
 	for row in doc.get("potongan_uang_muka") or []:
 		if flt(row.potongan) and row.akun_uang_muka:
 			per_akun[row.akun_uang_muka] = flt(per_akun.get(row.akun_uang_muka)) + flt(row.potongan)
 
-	return [(akun, -flt(jumlah, doc.precision("total_potongan_uang_muka"))) for akun, jumlah in per_akun.items()]
+	return {akun: flt(jumlah, doc.precision("total_potongan_uang_muka")) for akun, jumlah in per_akun.items()}
 
 
-def set_potongan_tax_rows(doc):
-	"""Potongan DP memotong grand total lewat baris taxes bertanda DP_MARKER.
-
-	Baris yang sama dibangun build_dp_tax_rows di JS; server tetap yang
-	menentukan. Mengembalikan True kalau barisnya berubah, supaya pemanggil
-	menghitung ulang total.
-	"""
-	seharusnya = baris_pajak_potongan(doc)
-	lama = [(t.account_head, flt(t.tax_amount)) for t in doc.get("taxes") if t.description == DP_MARKER]
-	if sorted(lama) == sorted(seharusnya):
+def hapus_baris_pajak_potongan(doc):
+	"""Buang baris taxes DP_MARKER versi lama dari draft. True kalau ada yang dibuang."""
+	if doc.docstatus != 0:
 		return False
 
-	doc.set("taxes", [t for t in doc.get("taxes") if t.description != DP_MARKER])
-	for akun, jumlah in seharusnya:
-		doc.append(
-			"taxes",
-			{
-				"category": "Total",
-				"charge_type": "Actual",
-				"add_deduct_tax": "Add",
-				"account_head": akun,
-				"tax_amount": jumlah,
-				"description": DP_MARKER,
-			},
-		)
+	taxes = doc.get("taxes") or []
+	sisa = [t for t in taxes if t.description != DP_MARKER]
+	if len(sisa) == len(taxes):
+		return False
 
+	doc.set("taxes", sisa)
 	return True
 
 
-def party_potongan(doc, tax):
-	"""Party untuk leg kredit akun uang muka kalau akunnya bertipe Payable."""
-	if frappe.get_cached_value("Account", tax.account_head, "account_type") not in ("Payable", "Receivable"):
+def tambah_potongan_ke_advance(doc):
+	"""Potongan DP ikut total_advance, jadi grand total tetap penuh.
+
+	Dipanggil sesudah calculate_taxes_and_totals bawaan, yang baru saja mengisi
+	total_advance dari tabel advances (dan outstanding untuk draft), jadi
+	penambahan ini tidak dobel walau dipanggil berulang. Dari total_advance,
+	grand_total_setelah_dp, outstanding, dan jadwal pembayaran ikut berkurang.
+
+	PINV submit lama yang potongannya masih lewat baris taxes DP_MARKER sudah
+	memotong grand total, jadi tidak ditambahkan lagi.
+	"""
+	potongan = flt(doc.get("total_potongan_uang_muka"))
+	if not potongan or doc.docstatus == 2:
+		return
+	if any(t.description == DP_MARKER for t in doc.get("taxes") or []):
+		return
+
+	if doc.party_account_currency != doc.currency:
+		potongan = flt(potongan * flt(doc.conversion_rate or 1))
+
+	doc.total_advance = flt(flt(doc.total_advance) + potongan, doc.precision("total_advance"))
+
+	if doc.docstatus == 0 and not doc.get("is_return"):
+		doc.outstanding_amount = flt(
+			flt(doc.outstanding_amount) - potongan, doc.precision("outstanding_amount")
+		)
+
+
+def gl_entries_potongan_dp(doc, gl_entries):
+	"""K: akun uang muka, dan baris hutang invoice dipotong sebesar potongan.
+
+	Sama dengan jurnal uang muka PO: dipotong langsung di baris credit_to supaya
+	hutangnya keluar sebagai satu baris bersih. PINV lama yang masih memakai
+	baris taxes DP_MARKER sudah dijurnal lewat make_tax_gl_entries.
+	"""
+	from sth.buying_sth.custom.uang_muka_po import kurangi_baris_hutang
+
+	if any(t.description == DP_MARKER for t in doc.get("taxes") or []):
+		return 0
+
+	per_akun = potongan_per_akun(doc)
+	if not per_akun:
+		return 0
+
+	kurs = flt(doc.conversion_rate) or 1.0
+	cost_center = doc.cost_center or frappe.db.get_value("Company", doc.company, "cost_center")
+	total = 0
+	total_base = 0
+	for akun, jumlah in per_akun.items():
+		jumlah_base = flt(jumlah * kurs, doc.precision("total_potongan_uang_muka"))
+		kredit = {
+			"account": akun,
+			"against": doc.credit_to,
+			"credit": jumlah_base,
+			"credit_in_transaction_currency": jumlah,
+			"cost_center": cost_center,
+			"project": doc.project,
+			"remarks": _("Potongan uang muka PINV DP"),
+		}
+		kredit.update(party_potongan(doc, akun))
+		gl_entries.append(doc.get_gl_dict(kredit))
+		total += jumlah
+		total_base += jumlah_base
+
+	if not kurangi_baris_hutang(doc, gl_entries, total, total_base):
+		gl_entries.append(
+			doc.get_gl_dict(
+				{
+					"account": doc.credit_to,
+					"party_type": "Supplier",
+					"party": doc.supplier,
+					"due_date": doc.due_date,
+					"against": ", ".join(sorted(per_akun)),
+					"debit": total_base,
+					"debit_in_transaction_currency": total,
+					"against_voucher": doc.name,
+					"against_voucher_type": doc.doctype,
+					"cost_center": cost_center,
+					"project": doc.project,
+				},
+				doc.party_account_currency,
+			)
+		)
+
+	return len(per_akun)
+
+
+def party_potongan(doc, akun):
+	"""Party untuk leg kredit akun uang muka kalau akunnya bertipe Payable.
+
+	`akun` boleh nama akun atau baris taxes (versi lama).
+	"""
+	akun = akun if isinstance(akun, str) else akun.account_head
+	if frappe.get_cached_value("Account", akun, "account_type") not in ("Payable", "Receivable"):
 		return {}
 
 	return {"party_type": "Supplier", "party": doc.supplier}
