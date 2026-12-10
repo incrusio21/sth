@@ -160,34 +160,50 @@ def reopen_rfq(name):
     
 
 @frappe.whitelist()
-def get_taxes_template(company):
-    data = frappe.db.get_all("Procurement Settings Account",{"company": company},["company","account","type"])
-    return data
+def get_taxes_template(company, unit=None):
+    # satu baris per type: baris unit dokumen, kalau tidak ada baris tanpa Unit
+    from sth.procurement_sth.doctype.procurement_settings.procurement_settings import get_default_accounts
+
+    return get_default_accounts(company, unit)
 
 
 def samakan_akun_taxes_company(doc, method=None):
     """before_validate Supplier Quotation / Purchase Order: baris taxes yang akunnya
     milik company lain dipindah ke akun bertipe sama (Procurement Settings Account)
-    milik company dokumen.
+    milik company + unit dokumen. Akun milik company yang sama tapi untuk unit
+    lain ikut dipindah, asal akun itu hanya dipetakan ke satu type.
 
     Akun itu dipasang dari cache browser yang dulu tidak dibedakan per company,
     sehingga dokumen company B bisa membawa akun company A dan gagal disimpan."""
     if not doc.company:
         return
 
+    from sth.procurement_sth.doctype.procurement_settings.procurement_settings import get_default_account
+
     for row in doc.get("taxes") or []:
         if not row.account_head:
             continue
         company_akun = frappe.get_cached_value("Account", row.account_head, "company")
-        if not company_akun or company_akun == doc.company:
+        if not company_akun:
             continue
 
-        tipe = frappe.db.get_value(
-            "Procurement Settings Account", {"account": row.account_head, "company": company_akun}, "type"
-        )
-        akun_baru = tipe and frappe.db.get_value(
-            "Procurement Settings Account", {"company": doc.company, "type": tipe}, "account"
-        )
+        tipe_akun = set(frappe.get_all(
+            "Procurement Settings Account",
+            filters={"account": row.account_head, "company": company_akun},
+            pluck="type",
+        ))
+        if company_akun == doc.company:
+            # akun company ini: cuma dipindah kalau milik unit lain, dan type-nya
+            # pasti (satu akun bisa dipetakan ke beberapa type)
+            if len(tipe_akun) != 1:
+                continue
+            akun_baru = get_default_account(doc.company, tipe_akun.pop(), doc.get("unit"))
+            if akun_baru:
+                row.account_head = akun_baru
+            continue
+
+        tipe = sorted(tipe_akun)[0] if tipe_akun else None
+        akun_baru = tipe and get_default_account(doc.company, tipe, doc.get("unit"))
         # Cadangan kalau Procurement Settings tidak memetakan akun itu: akun bernomor
         # sama milik company dokumen (8212103 - ... - TML -> 8212103 - ... - PGAL).
         if not akun_baru:

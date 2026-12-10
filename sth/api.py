@@ -70,7 +70,7 @@ def create_sq():
 	doc_sq.pbbkb = flt(charges_and_discount.get('pbbkb'))
 
 	doc_sq.taxes = []
-	tax_template = get_taxes_template(doc_sq.company)
+	tax_template = get_taxes_template(doc_sq.company, doc_sq.get("unit"))
 	for row in tax_template:
 		field_name = map_tax[row.type]
 

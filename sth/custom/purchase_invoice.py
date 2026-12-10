@@ -200,8 +200,10 @@ def validate_pengakuan_tbs_belum_ditarik(doc, method=None):
 
 
 @frappe.whitelist()
-def get_default_coa(type,company):
-	return frappe.get_value("Procurement Settings Account",{"company":company,"type":type},["account"])
+def get_default_coa(type,company,unit=None):
+	from sth.procurement_sth.doctype.procurement_settings.procurement_settings import get_default_account
+
+	return get_default_account(company, type, unit)
 
 def check_tanggal_kirim(self,method):
 	for item in self.items:

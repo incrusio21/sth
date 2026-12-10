@@ -59,6 +59,11 @@ frappe.ui.form.on("Supplier Quotation", {
         frm.trigger('get_tax_template')
     },
 
+    // akun Procurement Settings bisa berbeda per unit
+    unit(frm) {
+        frm.trigger('get_tax_template')
+    },
+
     ppn_biaya_ongkos(frm) {
         frm.trigger('calculate_total_biaya_angkut')
     },
@@ -95,18 +100,19 @@ frappe.ui.form.on("Supplier Quotation", {
         frappe.provide('frappe.refererence.__ref_tax')
         // Cache akun dipakai bersama PO/SQ sepanjang sesi browser; kalau dibuat untuk
         // company lain, buang supaya tidak memasang akun company yang salah.
-        const ref_lama = window.sth?.ref_tax?.reset_jika_beda_company(frm.doc.company) || {}
+        const ref_lama = window.sth?.ref_tax?.reset_jika_beda_company(frm.doc.company, frm.doc.unit) || {}
         if (Object.keys(frappe.refererence.__ref_tax).length === 0) {
             if (!frm.doc.company) {
                 return
             }
 
             const company = frm.doc.company
-            frappe.xcall("sth.custom.supplier_quotation.get_taxes_template", { "company": company }).then((res) => {
+            const unit = frm.doc.unit
+            frappe.xcall("sth.custom.supplier_quotation.get_taxes_template", { "company": company, "unit": unit }).then((res) => {
                 // jawaban untuk company yang sudah diganti lagi: abaikan
-                if (company !== frm.doc.company) return
+                if (company !== frm.doc.company || unit !== frm.doc.unit) return
                 frappe.refererence.__ref_tax = {}
-                frappe.refererence.__ref_tax_company = company
+                frappe.refererence.__ref_tax_company = sth.ref_tax.kunci(company, unit)
                 const ada_baris = (frm.doc.taxes || []).length > 0
                 for (const row of res) {
                     if (frm.is_new() && !ada_baris) {

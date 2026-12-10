@@ -3,6 +3,9 @@
 
 frappe.ui.form.on("Procurement Settings", {
 	onload: function (frm) {
+		frm.set_query("unit", "default_account", function (doc, cdt, cdn) {
+			return { filters: { company: locals[cdt][cdn].company } };
+		});
 		frm.set_query("account", "default_account", function (doc, cdt, cdn) {
 			let row = locals[cdt][cdn];
 

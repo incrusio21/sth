@@ -4,12 +4,18 @@
 // company B ikut memakai akun A ("Account ... does not belong to company ...").
 frappe.provide("sth.ref_tax");
 
-// Kosongkan cache kalau dibuat untuk company lain. Mengembalikan isi lama supaya
-// baris taxes yang terlanjur memakai akunnya bisa dipindah ke akun company baru.
-sth.ref_tax.reset_jika_beda_company = function (company) {
+// Akun Procurement Settings bisa berbeda per unit, jadi cache dicatat per
+// company + unit. Kunci ini yang disimpan di __ref_tax_company.
+sth.ref_tax.kunci = function (company, unit) {
+	return `${company || ""}::${unit || ""}`;
+};
+
+// Kosongkan cache kalau dibuat untuk company/unit lain. Mengembalikan isi lama
+// supaya baris taxes yang terlanjur memakai akunnya bisa dipindah ke akun baru.
+sth.ref_tax.reset_jika_beda_company = function (company, unit) {
 	frappe.provide("frappe.refererence.__ref_tax");
 	const lama = frappe.refererence.__ref_tax || {};
-	if (frappe.refererence.__ref_tax_company === company) return {};
+	if (frappe.refererence.__ref_tax_company === sth.ref_tax.kunci(company, unit)) return {};
 
 	frappe.refererence.__ref_tax = {};
 	frappe.refererence.__ref_tax_company = null;

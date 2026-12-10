@@ -257,6 +257,11 @@ frappe.ui.form.on("Purchase Invoice", {
         frm.trigger('get_tax_template')
     },
 
+    // akun Procurement Settings bisa berbeda per unit
+    unit(frm) {
+        frm.trigger('get_tax_template')
+    },
+
     voucher_type(frm) {
         toggle_non_voucher_section(frm);
         toggle_pakai_ppn(frm);
@@ -508,16 +513,17 @@ frappe.ui.form.on("Purchase Invoice", {
         // Cache akun dipakai bersama PO/SQ/PI sepanjang sesi browser; kalau dibuat untuk
         // company lain, buang supaya PI tidak membawa akun company yang salah
         // ("Account ... - TML does not belong to company PT. ALAO KUNING").
-        const ref_lama = frm.doc.docstatus == 0 ? sth.ref_tax.reset_jika_beda_company(frm.doc.company) : {}
+        const ref_lama = frm.doc.docstatus == 0 ? sth.ref_tax.reset_jika_beda_company(frm.doc.company, frm.doc.unit) : {}
         if (Object.keys(frappe.refererence.__ref_tax).length === 0 && frm.doc.docstatus == 0) {
             if (!frm.doc.company) return
 
             const company = frm.doc.company
-            frappe.xcall("sth.custom.supplier_quotation.get_taxes_template", { "company": company }).then((res) => {
+            const unit = frm.doc.unit
+            frappe.xcall("sth.custom.supplier_quotation.get_taxes_template", { "company": company, "unit": unit }).then((res) => {
                 // jawaban untuk company yang sudah diganti lagi: abaikan
-                if (company !== frm.doc.company) return
+                if (company !== frm.doc.company || unit !== frm.doc.unit) return
                 frappe.refererence.__ref_tax = {}
-                frappe.refererence.__ref_tax_company = company
+                frappe.refererence.__ref_tax_company = sth.ref_tax.kunci(company, unit)
                 for (const row of res) {
                     frappe.refererence.__ref_tax[row.type] = row
                 }
