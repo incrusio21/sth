@@ -24,179 +24,83 @@ class TransaksiBerulang(Document):
 		_cancel_linked_je(self)
 
 	def make_gl_entries(doc, method=None):
+		"""Jurnal submit Transaksi Berulang Leasing.
+
+		    D: Hutang PINV (leasing_jurnal_debit)   sebesar TOTAL (melunasi PINV)
+		    D: Biaya Bunga Leasing                  sebesar Nilai Bunga
+		    D: Biaya Asuransi                       sebesar Asuransi Kredit
+		    K: Hutang Leasing (leasing_jurnal_kredit) sebesar jumlah ketiganya
+
+		    D: Biaya Admin   K: Jurnal Kredit (bank)   sebesar Biaya Admin + Admin Polis
+
+		Hutang Leasing lalu dilunasi Payment Entry jadwal angsuran, termasuk
+		baris DP (tenor 0), yang jumlahnya TOTAL + bunga + asuransi. Karena itu
+		uang muka tidak dijurnal terpisah di sini.
+
+		Dulu PPN Masukan didebit lagi (padahal sudah didebit PINV leasing) dan
+		ikut ke Hutang Leasing, sedangkan bunga, asuransi, angsuran pertama, dan
+		biaya admin ikut mendebit hutang PINV sehingga PINV terbayar melebihi
+		tagihannya.
 		"""
-		Buat GL Entry untuk Transaksi Berulang Leasing.
-		Debit  : leasing_jurnal_debit
-		Credit : leasing_jurnal_kredit
-		Nilai  : total_kredit
-		"""
-		if not doc.total_kredit:
-			frappe.throw(_("Total Kredit tidak boleh kosong atau nol."))
+		total = flt(doc.total, 2)
+		if not total:
+			frappe.throw(_("Total tidak boleh kosong atau nol."))
 
-		gl_entries = []
+		bunga = flt(doc.nilai_bunga, 2)
+		asuransi = flt(doc.asuransi_kredit, 2)
+		biaya_admin = flt(flt(doc.biaya_admin) + flt(doc.admin_polis), 2)
+		cost_center = frappe.get_cached_value("Company", doc.company, "cost_center")
 
-		# --- DEBIT ---
-		gl_entries.append(
-			frappe.get_doc({
+		wajib = {
+			"leasing_jurnal_debit": (total, "Leasing Jurnal Debit"),
+			"leasing_jurnal_kredit": (total, "Leasing Jurnal Kredit"),
+			"biaya_bunga_leasing_debit": (bunga, "Biaya Bunga Leasing"),
+			"biaya_asuransi_account": (asuransi, "Biaya Asuransi Account"),
+			"biaya_admin_account": (biaya_admin, "Biaya Admin Account"),
+			"jurnal_kredit": (biaya_admin, "Jurnal Kredit (COA)"),
+		}
+		kosong = [label for field, (nilai, label) in wajib.items() if nilai and not doc.get(field)]
+		if kosong:
+			frappe.throw(_("Akun belum diisi: {0}").format(", ".join(kosong)))
+
+		def baris(account, debit=0.0, credit=0.0, **lain):
+			return frappe.get_doc({
 				"doctype": "GL Entry",
 				"posting_date": doc.tanggal_invoice,
-				"account": doc.leasing_jurnal_debit,
-				"debit": doc.total_kredit,
-				"credit": 0.0,
-				"debit_in_account_currency": doc.total_kredit,
-				"credit_in_account_currency": 0.0,
+				"account": account,
+				"debit": debit,
+				"credit": credit,
+				"debit_in_account_currency": debit,
+				"credit_in_account_currency": credit,
 				"voucher_type": doc.doctype,
 				"voucher_no": doc.name,
 				"company": doc.company,
 				"remarks": f"Transaksi Berulang Leasing - {doc.name}",
 				"is_opening": "No",
-				"party": doc.vendor,
-				"party_type": "Supplier",
-				"against_voucher_type": "Purchase Invoice",
-				"against_voucher": doc.tarik_purchase_invoice
+				**lain,
 			})
-		)
 
-		gl_entries.append(
-			frappe.get_doc({
-				"doctype": "GL Entry",
-				"posting_date": doc.tanggal_invoice,
-				"account": doc.leasing_jurnal_debit,
-				"debit": doc.total_pembayaran_pertama,
-				"credit": 0.0,
-				"debit_in_account_currency": doc.total_pembayaran_pertama,
-				"credit_in_account_currency": 0.0,
-				"voucher_type": doc.doctype,
-				"voucher_no": doc.name,
-				"company": doc.company,
-				"remarks": f"Transaksi Berulang Leasing - {doc.name}",
-				"is_opening": "No",
-				"party": doc.vendor,
-				"party_type": "Supplier",
-				"against_voucher_type": "Purchase Invoice",
-				"against_voucher": doc.tarik_purchase_invoice
-			})
-		)
+		gl_entries = [
+			baris(
+				doc.leasing_jurnal_debit, debit=total,
+				party_type="Supplier", party=doc.vendor,
+				against_voucher_type="Purchase Invoice", against_voucher=doc.tarik_purchase_invoice,
+			),
+			baris(doc.biaya_bunga_leasing_debit, debit=bunga, cost_center=cost_center),
+			baris(doc.biaya_asuransi_account, debit=asuransi, cost_center=cost_center),
+			baris(doc.leasing_jurnal_kredit, credit=flt(total + bunga + asuransi, 2)),
+			baris(doc.biaya_admin_account, debit=biaya_admin, cost_center=cost_center),
+			baris(doc.jurnal_kredit, credit=biaya_admin),
+		]
 
-
-		total_biaya_admin = flt(doc.biaya_admin) + flt(doc.admin_polis)
-
-		# biaya admin
-		gl_entries.append(
-			frappe.get_doc({
-				"doctype": "GL Entry",
-				"posting_date": doc.tanggal_invoice,
-				"account": doc.biaya_admin_account,
-				"debit": total_biaya_admin ,
-				"credit": 0.0,
-				"debit_in_account_currency": total_biaya_admin,
-				"credit_in_account_currency": 0.0,
-				"voucher_type": doc.doctype,
-				"voucher_no": doc.name,
-				"company": doc.company,
-				"remarks": f"Transaksi Berulang Leasing - {doc.name}",
-				"is_opening": "No",
-				"cost_center" : frappe.db.get_value("Company", doc.company, "cost_center")
-			})
-		)
-
-		# biaya asuransi
-		gl_entries.append(
-			frappe.get_doc({
-				"doctype": "GL Entry",
-				"posting_date": doc.tanggal_invoice,
-				"account": doc.biaya_asuransi_account,
-				"debit": doc.asuransi_kredit,
-				"credit": 0.0,
-				"debit_in_account_currency": doc.asuransi_kredit,
-				"credit_in_account_currency": 0.0,
-				"voucher_type": doc.doctype,
-				"voucher_no": doc.name,
-				"company": doc.company,
-				"remarks": f"Transaksi Berulang Leasing - {doc.name}",
-				"is_opening": "No",
-				"cost_center" : frappe.db.get_value("Company", doc.company, "cost_center")
-			})
-		)
-
-		# ppn
-		gl_entries.append(
-			frappe.get_doc({
-				"doctype": "GL Entry",
-				"posting_date": doc.tanggal_invoice,
-				"account": doc.ppn_masukan_account,
-				"debit": doc.ppn,
-				"credit": 0.0,
-				"debit_in_account_currency": doc.ppn,
-				"credit_in_account_currency": 0.0,
-				"voucher_type": doc.doctype,
-				"voucher_no": doc.name,
-				"company": doc.company,
-				"remarks": f"Transaksi Berulang Leasing - {doc.name}",
-				"is_opening": "No",
-				"cost_center" : frappe.db.get_value("Company", doc.company, "cost_center")
-			})
-		)
-
-		# --- CREDIT ---
-		gl_entries.append(
-			frappe.get_doc({
-				"doctype": "GL Entry",
-				"posting_date": doc.tanggal_invoice,
-				"account": doc.leasing_jurnal_kredit,
-				"debit": 0.0,
-				"credit": doc.total_kredit + total_biaya_admin + doc.ppn + doc.asuransi_kredit,
-				"debit_in_account_currency": 0.0,
-				"credit_in_account_currency": doc.total_kredit + total_biaya_admin + doc.ppn + doc.asuransi_kredit,
-				"voucher_type": doc.doctype,
-				"voucher_no": doc.name,
-				"company": doc.company,
-				"remarks": f"Transaksi Berulang Leasing - {doc.name}",
-				"is_opening": "No",
-			})
-		)
-
-		supplier_uang_muka_account = ""
-
-		supplier_uang_muka_account = method_ambil_account.ambil_ap_in_transit_procurement("jasa", doc.company)
-
-		gl_entries.append(
-			frappe.get_doc({
-				"doctype": "GL Entry",
-				"posting_date": doc.tanggal_invoice,
-				"account": supplier_uang_muka_account,
-				"debit": 0.0,
-				"credit": doc.total_pembayaran_pertama,
-				"debit_in_account_currency": 0.0,
-				"credit_in_account_currency": doc.total_pembayaran_pertama,
-				"voucher_type": doc.doctype,
-				"voucher_no": doc.name,
-				"company": doc.company,
-				"remarks": f"Transaksi Berulang Leasing - {doc.name}",
-				"is_opening": "No",
-				"party": doc.vendor,
-				"party_type": "Supplier",
-			})
-		)
-
-
-		# Simpan semua GL Entry. Baris bernilai nol (uang muka, biaya admin,
-		# asuransi, atau PPN yang kosong) dilewati: GL Entry tanpa debit dan
-		# kredit ditolak ("Either debit or credit amount is required").
+		# Baris bernilai nol dilewati: GL Entry tanpa debit dan kredit ditolak.
 		for gl in gl_entries:
 			if not flt(gl.debit, 2) and not flt(gl.credit, 2):
 				continue
 			gl.flags.ignore_permissions = True
 			gl.insert()
 
-		# Yang melunasi PINV: semua baris debit ke akun hutang PINV yang
-		# against_voucher-nya PINV itu (angsuran dan pembayaran pertama).
-		dibayar = sum(
-			flt(gl.debit) - flt(gl.credit)
-			for gl in gl_entries
-			if gl.against_voucher == doc.tarik_purchase_invoice and gl.account == doc.leasing_jurnal_debit
-		)
-		make_payment_ledger_entry(doc, dibayar)
+		make_payment_ledger_entry(doc, total)
 
 		frappe.msgprint(_("GL Entry berhasil dibuat."), indicator="green", alert=True)
 
