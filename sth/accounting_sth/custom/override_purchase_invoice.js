@@ -39,6 +39,8 @@ sth.overrides.GET_ITEMS_DIALOG_CONFIG = {
 		// termin & proposal harus ada di setters map_current_doc (purchase_invoice.js)
 		// supaya nilainya ikut diambil search_widget.
 		columns: ["name", "supplier", "termin", "proposal", "posting_date"],
+		// Lima kolom tidak muat di dialog ukuran bawaan; nomor BAPP dan Proposal terpotong.
+		size: "extra-large",
 		column_labels: {
 			supplier: __("Nama Supplier"),
 			termin: __("Termin"),
@@ -52,6 +54,11 @@ sth.overrides.GET_ITEMS_DIALOG_CONFIG = {
 
 sth.overrides.make_get_items_dialog_class = function (config) {
 	return class extends frappe.ui.form.MultiSelectDialog {
+		make() {
+			if (config.size) this.size = config.size;
+			super.make();
+		}
+
 		get_datatable_columns() {
 			return config.columns;
 		}
