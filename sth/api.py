@@ -1,4 +1,5 @@
 import frappe,json
+from collections import defaultdict
 from frappe.utils import now,flt,cint,today,getdate,date_diff 
 from sth.custom.request_for_quotation import make_supplier_quotation_from_rfq
 from erpnext.stock.get_item_details import get_item_details
@@ -27,7 +28,7 @@ def create_sq():
 
 	rfq_name = decrypt(data.get("rfq"))
 	items_data = json.loads(data.get("items"))
-	pr_sr = frappe.db.get_value("Request for Quotation Item",{"parent":rfq_name},["material_request"])
+	baris_rfq = baris_rfq_per_item(rfq_name)
 
 	doc_sq = frappe.new_doc("Supplier Quotation")
 	doc_sq.supplier = data.get('supplier')
@@ -57,7 +58,7 @@ def create_sq():
 		child.rate = items_data["rate"][idx]
 		child.qty = items_data["qty"][idx]
 		child.request_for_quotation = rfq_name
-		child.material_request = pr_sr
+		child.update(ambil_baris_rfq(baris_rfq, item))
 
 
 	doc_sq.biaya_ongkos = flt(charges_and_discount.get('ongkos_angkut'))
@@ -97,6 +98,36 @@ def create_sq():
 		"doctype": doc_sq.doctype,
 		"docname": doc_sq.name,
 	}
+
+def baris_rfq_per_item(rfq_name):
+	"""Baris RFQ per item_code, urut idx, untuk menautkan baris SQ ke PR/SR-nya.
+
+	Dulu semua baris SQ diberi material_request baris RFQ pertama, sehingga RFQ
+	yang berisi item dari beberapa PR menautkan item ke PR yang salah.
+	"""
+	baris = defaultdict(list)
+	for row in frappe.get_all(
+		"Request for Quotation Item",
+		filters={"parent": rfq_name},
+		fields=["name", "item_code", "material_request", "material_request_item"],
+		order_by="idx",
+	):
+		baris[row.item_code].append(row)
+	return baris
+
+
+def ambil_baris_rfq(baris_rfq, item_code):
+	"""Baris RFQ berikutnya untuk item ini; item yang muncul dua kali memakai baris berurutan."""
+	antrean = baris_rfq.get(item_code) or []
+	if not antrean:
+		return {}
+	row = antrean.pop(0) if len(antrean) > 1 else antrean[0]
+	return {
+		"request_for_quotation_item": row.name,
+		"material_request": row.material_request,
+		"material_request_item": row.material_request_item,
+	}
+
 
 def validate_request(data):
 	message = []

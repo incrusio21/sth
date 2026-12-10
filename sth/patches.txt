@@ -171,3 +171,7 @@ sth.patches.repost_jurnal_ppd
 # punya baris File (Forbidden, juga untuk Administrator) atau menunjuk berkas
 # dokumen lain. Disamakan dengan baris File unggahan terakhir field
 # custom_file_upload. Default-nya uji coba; tulis dengan --kwargs "{'terapkan': 1}".
+# isi_material_request_supplier_quotation juga tidak didaftarkan: SQ dari form
+# supplier sebelum 3e7ed01f tidak menautkan baris ke PR/SR (Connections PR/SR
+# kosong). Diisi dari baris RFQ ber-item sama. Default-nya uji coba; tulis
+# dengan --kwargs "{'terapkan': 1}".
