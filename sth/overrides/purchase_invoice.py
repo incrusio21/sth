@@ -1412,6 +1412,19 @@ class SthPurchaseInvoice(PurchaseInvoice):
 			)
 		)
 
+	def tipe_akun_leasing(self):
+		"""'jasa' kalau invoice ini dari PO Service Request atau tanpa PO, selain itu 'barang'."""
+		daftar_po = {d.purchase_order for d in self.items if d.purchase_order}
+		if not daftar_po:
+			return "jasa"
+
+		ada_service = frappe.get_all(
+			"Purchase Order",
+			filters={"name": ["in", list(daftar_po)], "sub_purchase_type": "Service Request"},
+			limit=1,
+		)
+		return "jasa" if ada_service else "barang"
+
 	def make_item_gl_entries_leasing(self, gl_entries, pajak_dijurnal=0):
 		"""
 		GL Entries untuk Purchase Invoice dengan invoice_type == 'Leasing' / 'Sewa'.
@@ -1430,19 +1443,18 @@ class SthPurchaseInvoice(PurchaseInvoice):
 			flt(self.base_grand_total) - flt(pajak_dijurnal), self.precision("base_grand_total")
 		)
 
-		service = 1
+		# Jenis akun mengikuti PO, sama dengan validate: PO Service Request ke akun
+		# jasa, PO lain ke akun barang. Dulu selalu jasa, sehingga PINV leasing dari
+		# PO barang mendebit AP in transit jasa padahal PR-nya mengkredit AP in
+		# transit barang (Hutang Usaha Pemasok). Tanpa PO tetap jasa seperti dulu.
+		tipe = self.tipe_akun_leasing()
 
-		supplier_hutang_leasing_account = ""
-		if service == 1:
-			supplier_hutang_leasing_account = method_ambil_account.ambil_hutang_invoice_procurement("jasa", self.company)
-		else:
-			supplier_hutang_leasing_account = method_ambil_account.ambil_hutang_invoice_procurement("barang", self.company)
-
-		supplier_ap_in_transit_account = ""
-		if service == 1:
-			supplier_ap_in_transit_account = method_ambil_account.ambil_ap_in_transit_procurement("jasa", self.company)
-		else:
-			supplier_ap_in_transit_account = method_ambil_account.ambil_ap_in_transit_procurement("barang", self.company)
+		# Hutang dikredit ke credit_to supaya outstanding dan payment ledger-nya
+		# ada di akun hutang invoice ini; validate sudah mengisinya sesuai PO.
+		supplier_hutang_leasing_account = self.credit_to or method_ambil_account.ambil_hutang_invoice_procurement(
+			tipe, self.company
+		)
+		supplier_ap_in_transit_account = method_ambil_account.ambil_ap_in_transit_procurement(tipe, self.company)
 
 		acc_doc = frappe.get_doc("Account", supplier_ap_in_transit_account)
 		if acc_doc.account_type == "Payable":
