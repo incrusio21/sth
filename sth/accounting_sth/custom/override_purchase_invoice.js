@@ -36,9 +36,13 @@ sth.overrides.GET_ITEMS_DIALOG_CONFIG = {
 	},
 	BAPP: {
 		name_label: __("No. BAPP"),
-		columns: ["name", "supplier", "posting_date"],
+		// termin & proposal harus ada di setters map_current_doc (purchase_invoice.js)
+		// supaya nilainya ikut diambil search_widget.
+		columns: ["name", "supplier", "termin", "proposal", "posting_date"],
 		column_labels: {
 			supplier: __("Nama Supplier"),
+			termin: __("Termin"),
+			proposal: __("Proposal"),
 			posting_date: __("Posting Date"),
 		},
 		supplier_fieldname: "supplier",
