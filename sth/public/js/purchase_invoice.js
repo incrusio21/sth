@@ -61,7 +61,7 @@ frappe.ui.form.on("Purchase Invoice", {
             // frappe.model.sync + frm.refresh() instead of adding rows one by one,
             // so the "items_add" child-table event never fires for that flow.
             // Re-sync the PPN 12% row here so pakai_ppn isn't left empty.
-            if (frm.doc.pakai_ppn && !(frm.doc.ppn || []).some(row => row.type === "PPN 12%")) {
+            if (frm.doc.pakai_ppn && !ada_baris_ppn(frm)) {
                 frm.trigger('pakai_ppn')
             }
         }
@@ -1285,16 +1285,22 @@ function toggle_kegiatan_unit_columns(frm) {
     frm.fields_dict.items.grid.refresh();
 }
 
+// Baris PPN yang sudah terisi tipenya, misalnya PPnBM yang terbawa dari PO/PR.
+// PPN 12% default hanya diisi kalau belum ada satu pun, supaya tidak menumpuk
+// pajak kedua di atas PPN yang sudah dipilih.
+function ada_baris_ppn(frm) {
+    return (frm.doc.ppn || []).some(row => row.type);
+}
+
 async function toggle_ppn_12(frm) {
     const PPN_TYPE = "PPN 12%";
 
     if (frm.doc.pakai_ppn) {
-        const exists = (frm.doc.ppn || []).some(row => row.type === PPN_TYPE);
-        if (!exists) {
+        if (!ada_baris_ppn(frm)) {
             // percentage di-fetch dari Tax Rate.rate saat simpan; kalau diisi angka
             // lain di sini, hitungan sebelum dan sesudah simpan berbeda.
             const { message } = await frappe.db.get_value("Tax Rate", PPN_TYPE, "rate");
-            if ((frm.doc.ppn || []).some(row => row.type === PPN_TYPE)) return;
+            if (ada_baris_ppn(frm)) return;
 
             let row = frm.add_child("ppn");
             row.type = PPN_TYPE;
