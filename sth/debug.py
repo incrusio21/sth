@@ -491,16 +491,25 @@ def test_payment_entry_before_cancel(name):
 
 
 
-@frappe.whitelist()
+
 def get_payroll_employee_preview(
     debit_bank_name,
     debit_account_no=None,
     amount=1000000
 ):
-    
     import frappe
 
     amount = int(amount)
+
+    def normalize_bank_group(bank_name):
+        name = (bank_name or "").strip().upper()
+
+        # Bank Mandiri dan Bank Syariah Mandiri
+        # dianggap satu kelompok untuk transfer IBU.
+        if "MANDIRI" in name:
+            return "MANDIRI"
+
+        return name
 
     # Ambil bank pengirim berdasarkan nama atau ID Bank
     debit_bank = frappe.db.get_value(
@@ -561,7 +570,12 @@ def get_payroll_employee_preview(
             })
             continue
 
-        same_bank = bank.name == debit_bank.name
+        # Bandingkan kelompok bank, bukan hanya ID Bank.
+        same_bank = (
+            normalize_bank_group(bank.bank_name)
+            == normalize_bank_group(debit_bank.bank_name)
+        )
+
         ft_service = "IBU" if same_bank else "OBU"
 
         row = {
