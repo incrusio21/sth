@@ -165,8 +165,10 @@ function _open_picker_dialog(frm, rows, meta) {
  * Isi Payment Entry berdasarkan baris Leasing yang dipilih.
  * payment_type = Internal Transfer
  *   paid_from  = jurnal_kredit  (kredit: angsuran + bunga keluar)
- *   paid_to    = jurnal_debit   (debit : angsuran masuk / lunasi liability)
- *   deductions = biaya_bunga    (selisih bunga)
+ *   paid_to    = jurnal_debit   (debit : angsuran + bunga, melunasi Hutang Leasing)
+ *
+ * Bunga tidak lagi jadi deduction Biaya Bunga: jurnal submit Transaksi Berulang
+ * sudah membebankan bunga dan memasukkannya ke Hutang Leasing.
  */
 function _apply_Leasing_row(frm, row, meta) {
     const total = row.angsuran + row.bunga;
@@ -184,19 +186,17 @@ function _apply_Leasing_row(frm, row, meta) {
     console.log(row.no_transfer)
     frm.set_value("no_rekening_tujuan", row.no_transfer )
 
-    // Nominal
-    frm.set_value("paid_amount",     total);
-    frm.set_value("received_amount", row.angsuran);
-
-    // Deduction bunga
+    // Nominal diisi langsung bersamaan, bukan set_value satu per satu: di antara
+    // keduanya paid dan received sempat berbeda, ERPNext membacanya sebagai selisih
+    // kurs lalu meminta Exchange Gain Loss Account (dialog "Please Specify Account").
+    const doc = frm.doc;
+    doc.paid_amount = doc.received_amount = total;
+    doc.base_paid_amount = flt(total * flt(doc.source_exchange_rate || 1), precision("base_paid_amount"));
+    doc.base_received_amount = flt(total * flt(doc.target_exchange_rate || 1), precision("base_received_amount"));
     frm.clear_table("deductions");
-    if (row.bunga && meta.biaya_bunga_leasing_debit) {
-        const ded     = frm.add_child("deductions");
-        ded.account   = meta.biaya_bunga_leasing_debit;
-        ded.amount    = row.bunga;
-    }
 
     frm.refresh_fields();
+    frm.dirty();
 
     frappe.show_alert({
         message  : __(

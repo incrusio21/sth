@@ -601,12 +601,13 @@ def _make_pe_leasing(
 	Buat Payment Entry Internal Transfer untuk angsuran leasing.
 
 	Struktur akun:
-		paid_from  = doc.jurnal_kredit   → dikredit  sebesar (angsuran + bunga)
-		paid_to    = doc.jurnal_debit    → diddebit  sebesar angsuran
-		deductions → biaya_bunga_leasing_debit  sebesar bunga
+		paid_from  = doc.jurnal_kredit   → dikredit sebesar (angsuran + bunga)
+		paid_to    = doc.jurnal_debit    → didebit  sebesar (angsuran + bunga)
+
+	Bunga tidak jadi deduction Biaya Bunga: jurnal submit sudah membebankannya
+	dan memasukkannya ke Hutang Leasing, jadi seluruh pembayaran melunasi hutang.
 	"""
 	total       = angsuran + bunga
-	cost_center = frappe.db.get_value("Company", company, "cost_center")
 
 	pe = frappe.new_doc("Payment Entry")
 	pe.payment_type  = "Internal Transfer"
@@ -627,15 +628,12 @@ def _make_pe_leasing(
 	pe.paid_to_account_currency = frappe.db.get_value(
 		"Account", doc.jurnal_debit, "account_currency"
 	)
-	pe.received_amount = angsuran             # netto ke tujuan: hanya angsuran
+	pe.received_amount = total                # seluruhnya melunasi Hutang Leasing
 
-	# ── Deduction: beban bunga ──────────────────────────────────────────────
-	if bunga:
-		pe.append("deductions", {
-			"account"     : doc.biaya_bunga_leasing_debit,
-			"cost_center" : cost_center,
-			"amount"      : bunga,
-		})
+	# Tanpa kurs dan nilai base PE ditolak saat submit (mandatory). Akun leasing dan
+	# bank sama-sama mata uang company, jadi kursnya 1.
+	pe.source_exchange_rate = pe.target_exchange_rate = 1
+	pe.base_paid_amount = pe.base_received_amount = total
 
 	pe.insert(ignore_permissions=True)
 	pe.submit()
