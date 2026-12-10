@@ -31,7 +31,7 @@ def create_sq():
 
 	doc_sq = frappe.new_doc("Supplier Quotation")
 	doc_sq.supplier = data.get('supplier')
-
+	doc_sq.company = data.get('company')
 	doc_sq.custom_file_upload = f"/private/files/{data.file_url}"
 	doc_sq.valid_till = data.get('valid_date')
 	doc_sq.syarat_pembayaran = data.get("syarat_pembayaran")
