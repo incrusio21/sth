@@ -88,6 +88,9 @@ VAT_TOTAL_BASE_FIELDS = {
 # Penanda baris taxes potongan retensi (field Retensi %). Sama dengan
 # RETENSI_MARKER di public/js/purchase_invoice.js.
 RETENSI_MARKER = "__from_retensi__"
+# Ongkos Angkut, PPH 22, PBBKB, dan Cost dari PO/PR (build_ref_tax_rows di JS).
+# Ikut grand total, jadi harus didebit ke akun barisnya supaya jurnal balance.
+REF_TAX_MARKER = "__from_ref_tax__"
 
 
 class SthPurchaseInvoice(PurchaseInvoice):
@@ -1176,6 +1179,7 @@ class SthPurchaseInvoice(PurchaseInvoice):
 				or "__from_ppn__" in (tax.description or "")
 				or "__from_charges__" in (tax.description or "")
 				or "__from_pb__" in (tax.description or "")
+				or REF_TAX_MARKER in (tax.description or "")
 				or tax.description == RETENSI_MARKER
 				or tax.description == DP_MARKER
 			):
@@ -1350,6 +1354,7 @@ class SthPurchaseInvoice(PurchaseInvoice):
 				or "__from_ppn__" in (tax.description or "")
 				or "__from_charges__" in (tax.description or "")
 				or "__from_pb__" in (tax.description or "")
+				or REF_TAX_MARKER in (tax.description or "")
 				or tax.description == RETENSI_MARKER
 				or tax.description == DP_MARKER):
 
