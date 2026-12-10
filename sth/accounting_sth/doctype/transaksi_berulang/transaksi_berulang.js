@@ -381,9 +381,8 @@ function isi_jurnal_sewa(frm) {
     } else if (frm.doc.jenis_transaksi === 'LEASING') {
 
         if(frm.doc.tarik_purchase_invoice){
-            // 1. leasing_jurnal_debit → ambil dari Purchase Invoice → Supplier → hutang_leasing_procurement_settings
-            // child table tidak bisa dibaca langsung dari client tanpa parent doctype
-            // ("not a valid parent DocType"), jadi dibaca lewat server
+            // 1. leasing_jurnal_debit → akun hutang (credit_to) Purchase Invoice, supaya
+            // jurnal angsuran melunasi PINV di akun yang sama. Dibaca lewat server.
             frappe.call({
                 method: 'sth.accounting_sth.doctype.transaksi_berulang.transaksi_berulang.get_akun_hutang_leasing',
                 args: {
@@ -407,7 +406,7 @@ function isi_jurnal_sewa(frm) {
                     } else {
                         frappe.msgprint({
                             title: __('Akun Tidak Ditemukan'),
-                            message: __('Tidak ada akun untuk company {0} di tabel Hutang Leasing Procurement Settings supplier {1}.', [frm.doc.company, hasil.supplier]),
+                            message: __('Purchase Invoice {0} belum punya akun Credit To.', [frm.doc.tarik_purchase_invoice]),
                             indicator: 'red'
                         });
                     }

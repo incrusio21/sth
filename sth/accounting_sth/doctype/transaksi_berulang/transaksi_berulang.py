@@ -790,18 +790,24 @@ def purchase_invoice_query(doctype, txt, searchfield, start, page_len, filters):
 
 @frappe.whitelist()
 def get_akun_hutang_leasing(purchase_invoice, company):
-	"""Akun Hutang Leasing supplier PINV untuk company ini (Supplier → hutang_leasing_procurement_settings).
+	"""Akun Leasing Jurnal Debit: akun hutang (credit_to) PINV yang ditarik.
 
-	Dulu dibaca di client dengan frappe.db.get_list langsung ke child table tanpa
-	parent doctype, yang selalu ditolak Frappe ("not a valid parent DocType").
+	Jurnal Transaksi Berulang mendebit akun ini dengan against_voucher PINV dan
+	membuat Payment Ledger Entry di akun yang sama, jadi akunnya harus akun yang
+	dikredit PINV supaya outstanding-nya berkurang. Dulu diambil dari tabel
+	Hutang Leasing Procurement Settings di Supplier, yang bisa berbeda dengan
+	credit_to (validate PINV menimpa credit_to sesuai jenis PO) dan sering belum
+	diisi. Tabel itu kini hanya cadangan kalau credit_to kosong.
 	"""
 	frappe.has_permission("Purchase Invoice", "read", purchase_invoice, throw=True)
 
-	supplier = frappe.db.get_value("Purchase Invoice", purchase_invoice, "supplier")
+	supplier, credit_to = frappe.db.get_value(
+		"Purchase Invoice", purchase_invoice, ["supplier", "credit_to"]
+	) or (None, None)
 	if not supplier:
 		return {"supplier": None, "account": None}
 
-	account = frappe.db.get_value(
+	account = credit_to or frappe.db.get_value(
 		"Hutang Leasing Procurement Settings",
 		{"parenttype": "Supplier", "parent": supplier, "company": company},
 		"account",
