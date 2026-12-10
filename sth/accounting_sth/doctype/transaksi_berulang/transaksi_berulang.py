@@ -410,17 +410,22 @@ def _make_je(doc, company: str, post_date, amount: float, remark: str) -> str:
 # ─────────────────────────────────────────────────────────────────────────────
 
 def _cancel_linked_je(doc) -> None:
-	linked = frappe.get_list(
-		"Transaksi Berulang JE Log",
-		filters={"parent": doc.name, "journal_entry": ["is", "set"]},
-		fields=["journal_entry"],
-	)
-	for row in linked:
-		je_doc = frappe.get_doc("Journal Entry", row.journal_entry)
-		if je_doc.docstatus == 1:
-			je_doc.cancel()
-		elif je_doc.docstatus == 0:
-			je_doc.delete()
+	"""Batalkan dokumen yang dibuat dari jadwal: Journal Entry untuk non-leasing,
+	Payment Entry untuk LEASING (namanya disimpan di kolom journal_entry juga).
+
+	Baris log dibaca dari dokumen sendiri. Dulu lewat frappe.get_list pada tabel
+	anak, yang ditolak ("... is not a valid parent DocType") sehingga cancel
+	gagal, dan nama Payment Entry dicari sebagai Journal Entry.
+	"""
+	jenis = "Payment Entry" if doc.jenis_transaksi == "LEASING" else "Journal Entry"
+	for row in doc.get("transaksi_berulang_je_log") or []:
+		if not row.journal_entry or not frappe.db.exists(jenis, row.journal_entry):
+			continue
+		terkait = frappe.get_doc(jenis, row.journal_entry)
+		if terkait.docstatus == 1:
+			terkait.cancel()
+		elif terkait.docstatus == 0:
+			terkait.delete()
 
 
 # ─────────────────────────────────────────────────────────────────────────────
@@ -639,28 +644,6 @@ def _make_pe_leasing(
 	pe.submit()
 	frappe.db.commit()
 	return pe.name
-
-
-# ─────────────────────────────────────────────────────────────────────────────
-# Cancel: batalkan PE yang terkait
-# ─────────────────────────────────────────────────────────────────────────────
-
-def _cancel_linked_pe_leasing(doc) -> None:
-	"""Batalkan semua Payment Entry yang terkait dengan transaksi berulang leasing."""
-	linked = frappe.get_list(
-		"Transaksi Berulang JE Log",
-		filters={"parent": doc.name, "journal_entry": ["is", "set"]},
-		fields=["journal_entry"],
-	)
-	for row in linked:
-		try:
-			pe_doc = frappe.get_doc("Payment Entry", row.journal_entry)
-			if pe_doc.docstatus == 1:
-				pe_doc.cancel()
-			elif pe_doc.docstatus == 0:
-				pe_doc.delete()
-		except frappe.DoesNotExistError:
-			pass
 
 
 # ─────────────────────────────────────────────────────────────────────────────

@@ -200,8 +200,12 @@ frappe.ui.form.on("Purchase Invoice", {
                         method: "sth.legal.doctype.bapp.bapp.make_purchase_invoice",
                         source_doctype: "BAPP",
                         target: frm,
+                        // Termin (DP, TERMIN 1, ...) dan Proposal ikut jadi kolom dan
+                        // filter, supaya terlihat BAPP mana yang uang muka dan termin ke berapa.
                         setters: {
                             supplier: frm.doc.supplier || undefined,
+                            termin: undefined,
+                            proposal: undefined,
                             posting_date: undefined,
                         },
                         get_query_filters,
