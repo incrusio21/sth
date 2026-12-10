@@ -175,3 +175,9 @@ sth.patches.repost_jurnal_ppd
 # supplier sebelum 3e7ed01f tidak menautkan baris ke PR/SR (Connections PR/SR
 # kosong). Diisi dari baris RFQ ber-item sama. Default-nya uji coba; tulis
 # dengan --kwargs "{'terapkan': 1}".
+# impor_master_asoe juga tidak didaftarkan: memasukkan master ASOE dari "MASTER
+# DATA ASOE Ver1.xlsx" (sheet tersembunyi dilewati): Divisi TRAKSI/KANTOR-ASOE &
+# MILL-ABAM, rename 55 Blok ke kode Excel beserta Deskripsi & Cost Center-nya,
+# 2 Blok TBM Draft, TPH, Kemandoran, Gudang, divisi/kemandoran Employee, dan
+# kendaraan baru. Excel tidak di repo karena berisi NIK. Default-nya uji coba;
+# tulis dengan --kwargs "{'berkas': '/path/excel.xlsx', 'terapkan': 1}".
