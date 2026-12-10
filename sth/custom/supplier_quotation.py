@@ -185,15 +185,52 @@ def samakan_akun_taxes_company(doc, method=None):
         tipe = frappe.db.get_value(
             "Procurement Settings Account", {"account": row.account_head, "company": company_akun}, "type"
         )
-        if not tipe:
-            continue
-        akun_baru = frappe.db.get_value(
+        akun_baru = tipe and frappe.db.get_value(
             "Procurement Settings Account", {"company": doc.company, "type": tipe}, "account"
         )
+        # Cadangan kalau Procurement Settings tidak memetakan akun itu: akun bernomor
+        # sama milik company dokumen (8212103 - ... - TML -> 8212103 - ... - PGAL).
+        if not akun_baru:
+            akun_baru = akun_bernomor_sama(row.account_head, doc.company)
         if akun_baru:
             row.account_head = akun_baru
 
     samakan_cost_center_company(doc)
+    if doc.doctype == "Supplier Quotation":
+        samakan_warehouse_company(doc)
+
+
+def akun_bernomor_sama(akun, company):
+    nomor = frappe.get_cached_value("Account", akun, "account_number")
+    if not nomor:
+        return None
+    return frappe.db.get_value(
+        "Account", {"account_number": nomor, "company": company, "is_group": 0}, "name"
+    )
+
+
+def samakan_warehouse_company(doc):
+    """Warehouse baris SQ milik company lain diganti warehouse baris Material Request-nya
+    kalau company-nya cocok, kalau tidak dikosongkan (kolom ini tidak wajib di SQ; PO
+    mengisi gudang sendiri dari unit).
+
+    SQ dari form penawaran supplier sebelum eff23a26 dibuat tanpa company sehingga
+    get_item_details mengisi gudang default company TML."""
+    for row in doc.get("items") or []:
+        if not row.warehouse:
+            continue
+        if frappe.get_cached_value("Warehouse", row.warehouse, "company") == doc.company:
+            continue
+
+        pengganti = None
+        if row.material_request:
+            filters = {"parent": row.material_request, "item_code": row.item_code}
+            if row.get("material_request_item"):
+                filters = {"name": row.material_request_item}
+            gudang_mr = frappe.db.get_value("Material Request Item", filters, "warehouse")
+            if gudang_mr and frappe.get_cached_value("Warehouse", gudang_mr, "company") == doc.company:
+                pengganti = gudang_mr
+        row.warehouse = pengganti
 
 
 def samakan_cost_center_company(doc):
