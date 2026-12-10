@@ -35,8 +35,16 @@ from frappe.model.mapper import get_mapped_doc
 
 LEAVE_CODE_MAP = "leave_code_map"
 
-# status_code Leave Type perjalanan dinas
+# status_code Leave Type. Slip mencari Leave Type lewat kode, bukan nama,
+# supaya nama Leave Type bebas diganti.
 KODE_PERJALANAN_DINAS = "PD"
+KODE_CUTI = "C"
+KODE_OFF_HARI_KE_7 = "L"
+
+
+def leave_type_berkode(kode):
+	"""Nama Leave Type ber-status_code `kode`. Minimal satu isi supaya isin() tetap sah."""
+	return frappe.get_all("Leave Type", filters={"status_code": kode}, pluck="name") or [""]
 
 # component_type Employee Payment Log beban perusahaan dari Daftar BPJS
 BPJS_PERUSAHAAN = "BPJS Perusahaan"
@@ -762,7 +770,7 @@ class SalarySlip(SalarySlip):
 				(Attendance.attendance_date.between(self.actual_start_date, self.actual_end_date))
 				& (Attendance.employee == self.employee)
 				& (Attendance.docstatus == 1)
-				& (Attendance.leave_type == "Cuti")
+				& (Attendance.leave_type.isin(leave_type_berkode(KODE_CUTI)))
 			)
 		)
 		
@@ -780,7 +788,7 @@ class SalarySlip(SalarySlip):
 			)
 			.where(
 				(LeaveAllocation.employee == self.employee)
-				& (LeaveAllocation.leave_type == "Cuti")
+				& (LeaveAllocation.leave_type.isin(leave_type_berkode(KODE_CUTI)))
 				& (LeaveAllocation.from_date <= self.end_date)
 				& (LeaveAllocation.to_date >= self.start_date)
 				& (LeaveAllocation.docstatus == 1)
@@ -802,7 +810,7 @@ class SalarySlip(SalarySlip):
 				& (Attendance.attendance_date < self.start_date)
 				& (Attendance.employee == self.employee)
 				& (Attendance.docstatus == 1)
-				& (Attendance.leave_type == "Cuti")
+				& (Attendance.leave_type.isin(leave_type_berkode(KODE_CUTI)))
 			)
 		)
 		
@@ -999,7 +1007,7 @@ class SalarySlip(SalarySlip):
 				& (Attendance.docstatus == 1)
 				& (
 					(Attendance.status.isin(["7th Day Off", "OFF Hari Ke 7"]))
-					| (Attendance.leave_type == "OFF Hari Ke 7")
+					| (Attendance.leave_type.isin(leave_type_berkode(KODE_OFF_HARI_KE_7)))
 				)
 			)
 		)
