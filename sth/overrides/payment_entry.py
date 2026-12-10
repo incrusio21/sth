@@ -146,6 +146,7 @@ class PaymentEntry(EmployeePaymentEntry):
 				self.paid_to = debit_account
 
 		self.set_paid_to_uang_muka_po()
+		self.set_paid_to_akun_purchase_invoice()
 		self.set_paid_to_ganti_rugi_lahan()
 		self.set_paid_from_uang_muka_po()
 		self.reset_flag_uang_muka_terpisah()
@@ -209,6 +210,48 @@ class PaymentEntry(EmployeePaymentEntry):
 		self.paid_to = akun_uang_muka_po({d.reference_name for d in references}, self.company)
 		self.paid_to_account_currency = frappe.db.get_value(
 			"Account", self.paid_to, "account_currency"
+		)
+
+	def set_paid_to_akun_purchase_invoice(self):
+		"""Pembayaran Purchase Invoice masuk ke akun hutang invoice itu (credit_to).
+
+		Handler party di form mengisi paid_to dengan akun hutang default supplier
+		(mis. 2111091 - HUTANG INVOICE - PEMASOK), padahal invoice BAPP/Proposal
+		berhutang di akun Proposal Type (mis. 2111092 - HUTANG INVOICE -
+		KONTRAKTOR). Payment Ledger dihitung per akun, jadi pembayaran ke akun lain
+		tidak mengurangi outstanding invoice-nya.
+
+		Pengecekan bawaan ERPNext (validate_reference_documents) tidak ikut jalan
+		karena validate() di sini tidak memanggil super(), jadi akunnya dipasang
+		di sini. Invoice dengan credit_to berbeda tidak bisa dibayar dalam satu PE.
+		"""
+		if self.payment_type != "Pay" or self.party_type != "Supplier":
+			return
+
+		references = [d for d in self.get("references") if d.reference_name]
+		if not references or any(d.reference_doctype != "Purchase Invoice" for d in references):
+			return
+
+		akun = {
+			d.reference_name: frappe.db.get_value("Purchase Invoice", d.reference_name, "credit_to")
+			for d in references
+		}
+		akun_unik = set(akun.values())
+		if len(akun_unik) > 1:
+			frappe.throw(
+				_("Purchase Invoice dalam satu Payment Entry harus satu akun hutang. Akun yang berbeda: {0}").format(
+					"<br>".join(f"{pinv}: {acc}" for pinv, acc in sorted(akun.items()))
+				),
+				title=_("Akun Hutang Berbeda"),
+			)
+
+		credit_to = akun_unik.pop()
+		if not credit_to or credit_to == self.paid_to:
+			return
+
+		self.paid_to = credit_to
+		self.paid_to_account_currency, self.paid_to_account_type = frappe.db.get_value(
+			"Account", self.paid_to, ["account_currency", "account_type"]
 		)
 
 	def set_paid_to_ganti_rugi_lahan(self):
