@@ -129,13 +129,19 @@ frappe.ui.form.on('Transaksi Berulang', {
                     let item = pi.items[0];
                     if (item) {
                         let qty1_amount = item.rate; // 1 qty → pakai rate (harga satuan)
-                        let ppn = qty1_amount * 0.11;
-                        let pbbkb = frm.doc.pbbkb || 0;
+                        // PPN dan PBBKB diambil dari PINV, sebanding harga satuan terhadap
+                        // total item, karena satu Transaksi Berulang = satu unit. Dulu PPN
+                        // dihitung tetap 11% dan PBBKB tidak ikut, sehingga total per unit
+                        // lebih kecil dari hutang PINV-nya.
+                        let total_item = flt(pi.total) || flt(item.amount) || qty1_amount;
+                        let rasio = total_item ? qty1_amount / total_item : 0;
+                        let ppn = flt(flt(pi.total_ppn) * rasio, precision('ppn'));
+                        let pbbkb = flt(flt(pi.pbbkb) * rasio, precision('pbbkb'));
 
                         frm.set_value('dpp', qty1_amount);
                         frm.set_value('ppn', ppn);
                         frm.set_value('pbbkb', pbbkb);
-                        frm.set_value('total', qty1_amount + ppn);
+                        frm.set_value('total', qty1_amount + ppn + pbbkb);
                     }
 
                 }
