@@ -1088,12 +1088,12 @@ function setup_potongan_uang_muka(frm) {
     grid.clear_custom_buttons?.();
     if (frm.doc.docstatus !== 0) return;
 
-    grid.add_custom_button(__("Ambil Uang Muka DP"), () => {
+    grid.add_custom_button(__("Tarik dari PINV DP"), () => {
         frm.call({ method: "ambil_potongan_uang_muka", doc: frm.doc, freeze: true }).then(() => {
             frm.refresh_fields();
             calculate_sub_total(frm);
             if (!(frm.doc.potongan_uang_muka || []).length) {
-                frappe.show_alert({ message: __("Tidak ada uang muka DP lunas yang bisa dipotong."), indicator: "orange" });
+                frappe.show_alert({ message: __("Tidak ada PINV DP lunas yang bisa dipotong."), indicator: "orange" });
             }
         });
     });

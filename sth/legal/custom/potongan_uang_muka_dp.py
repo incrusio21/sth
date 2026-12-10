@@ -147,7 +147,7 @@ def invoice_dp_proposal(proposal, supplier, company, nama=None):
 				_("PINV DP {0} menjurnal uang muka ke lebih dari satu akun ({1}).").format(
 					d.name, ", ".join(sorted(akun))
 				),
-				title=_("Potongan Uang Muka DP"),
+				title=_("Potongan PINV DP"),
 			)
 
 		d.akun_uang_muka = akun.pop() if akun else None
@@ -293,7 +293,7 @@ def validate_potongan_uang_muka(doc):
 		if lunas:
 			frappe.throw(
 				_("Proposal invoice ini punya uang muka DP yang belum dipotong ({0}, sisa {1}). "
-				  "Tarik lewat tombol <b>Ambil Uang Muka DP</b> di bagian Potongan Uang Muka DP.").format(
+				  "Tarik lewat tombol <b>Tarik dari PINV DP</b> di bagian Potongan PINV DP (tab Pembayaran).").format(
 					", ".join(d.name for d in lunas),
 					frappe.format_value(sum(d.sisa_dp for d in lunas), {"fieldtype": "Currency"}),
 				),
@@ -306,14 +306,14 @@ def validate_potongan_uang_muka(doc):
 	if len(set(nama)) != len(nama):
 		frappe.throw(
 			_("Ada PINV DP yang tercantum lebih dari sekali di tabel Potongan Uang Muka."),
-			title=_("Potongan Uang Muka DP"),
+			title=_("Potongan PINV DP"),
 		)
 
 	proposal = proposal_invoice(doc)
 	if not proposal:
 		frappe.throw(
 			_("Potongan uang muka DP hanya untuk invoice Proposal/BAPP."),
-			title=_("Potongan Uang Muka DP"),
+			title=_("Potongan PINV DP"),
 		)
 
 	sah = {d.name: d for d in invoice_dp_proposal(proposal, doc.supplier, doc.company, nama=nama)}
@@ -326,7 +326,7 @@ def validate_potongan_uang_muka(doc):
 				_("Baris {0}: {1} bukan PINV DP submitted Proposal {2} untuk supplier {3}.").format(
 					row.idx, row.purchase_invoice, proposal, doc.supplier
 				),
-				title=_("Potongan Uang Muka DP"),
+				title=_("Potongan PINV DP"),
 			)
 
 		if flt(dp.outstanding_amount) > 0:
@@ -337,7 +337,7 @@ def validate_potongan_uang_muka(doc):
 					row.purchase_invoice,
 					frappe.format_value(dp.outstanding_amount, {"fieldtype": "Currency"}),
 				),
-				title=_("Potongan Uang Muka DP"),
+				title=_("Potongan PINV DP"),
 			)
 
 		if doc.get("currency") and dp.currency != doc.currency:
@@ -345,7 +345,7 @@ def validate_potongan_uang_muka(doc):
 				_("Baris {0}: mata uang PINV DP {1} ({2}) beda dengan invoice ini ({3}).").format(
 					row.idx, row.purchase_invoice, dp.currency, doc.currency
 				),
-				title=_("Potongan Uang Muka DP"),
+				title=_("Potongan PINV DP"),
 			)
 
 		row.akun_uang_muka = dp.akun_uang_muka
@@ -358,7 +358,7 @@ def validate_potongan_uang_muka(doc):
 		if potongan < 0:
 			frappe.throw(
 				_("Baris {0}: potongan uang muka tidak boleh negatif.").format(row.idx),
-				title=_("Potongan Uang Muka DP"),
+				title=_("Potongan PINV DP"),
 			)
 
 		if potongan > row.sisa_dp:
@@ -371,7 +371,7 @@ def validate_potongan_uang_muka(doc):
 					frappe.format_value(row.sisa_dp, {"fieldtype": "Currency"}),
 					frappe.format_value(flt(terpakai.get(row.purchase_invoice)), {"fieldtype": "Currency"}),
 				),
-				title=_("Potongan Uang Muka DP"),
+				title=_("Potongan PINV DP"),
 			)
 
 	set_total_potongan(doc)
@@ -382,7 +382,7 @@ def validate_potongan_uang_muka(doc):
 				frappe.format_value(doc.total_potongan_uang_muka, {"fieldtype": "Currency"}),
 				frappe.format_value(nilai_item(doc), {"fieldtype": "Currency"}),
 			),
-			title=_("Potongan Uang Muka DP"),
+			title=_("Potongan PINV DP"),
 		)
 
 
@@ -450,5 +450,5 @@ def validate_cancel_pinv_dp(doc):
 			_("Uang muka PINV DP ini sudah dipotong di {0}. Cancel invoice itu dulu.").format(
 				", ".join(pemakai)
 			),
-			title=_("Potongan Uang Muka DP"),
+			title=_("Potongan PINV DP"),
 		)
