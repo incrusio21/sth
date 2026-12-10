@@ -17,7 +17,11 @@ PINV DP. Sejak 10 Des 2026 potongan diperlakukan seperti uang muka: grand total
 tetap penuh, potongan ditambahkan ke total_advance sehingga Grand Total Setelah
 DP, outstanding, dan jadwal pembayaran yang berkurang. Jurnalnya:
 
-    K: Akun Uang Muka (akun yang didebit PINV DP)   — baris hutang dipotong sebesar itu
+    K: Hutang Invoice penuh (seperti invoice biasa)
+    D: Hutang Invoice   K: Akun Uang Muka (akun yang didebit PINV DP)
+
+Pasangan kedua satu per PINV DP, keterangannya menyebut PINV DP dan Payment
+Entry yang membayarnya.
 
 Dulu potongan dijurnal lewat baris taxes DP_MARKER bernilai minus yang ikut
 memotong grand total; baris itu kini dibuang waktu validate.
@@ -420,16 +424,6 @@ def validate_potongan_uang_muka(doc):
 		)
 
 
-def potongan_per_akun(doc):
-	"""Jumlah potongan per akun uang muka, dalam mata uang invoice."""
-	per_akun = {}
-	for row in doc.get("potongan_uang_muka") or []:
-		if flt(row.potongan) and row.akun_uang_muka:
-			per_akun[row.akun_uang_muka] = flt(per_akun.get(row.akun_uang_muka)) + flt(row.potongan)
-
-	return {akun: flt(jumlah, doc.precision("total_potongan_uang_muka")) for akun, jumlah in per_akun.items()}
-
-
 def hapus_baris_pajak_potongan(doc):
 	"""Buang baris taxes DP_MARKER versi lama dari draft. True kalau ada yang dibuang."""
 	if doc.docstatus != 0:
@@ -473,62 +467,96 @@ def tambah_potongan_ke_advance(doc):
 
 
 def gl_entries_potongan_dp(doc, gl_entries):
-	"""K: akun uang muka, dan baris hutang invoice dipotong sebesar potongan.
+	"""Hutang invoice tetap dikredit penuh, lalu dilawankan dengan uang muka.
 
-	Sama dengan jurnal uang muka PO: dipotong langsung di baris credit_to supaya
-	hutangnya keluar sebagai satu baris bersih. PINV lama yang masih memakai
-	baris taxes DP_MARKER sudah dijurnal lewat make_tax_gl_entries.
+	Per baris PINV DP yang dipotong:
+
+	    D: Hutang Invoice (against invoice ini)   K: Akun Uang Muka
+
+	keterangannya menyebut PINV DP dan Payment Entry yang membayarnya. Baris
+	debit hutang memakai against_voucher invoice ini sendiri, jadi outstanding
+	berkurang lewat payment ledger tanpa memotong baris kredit hutangnya.
+	PurchaseInvoice.make_gl_entries tidak me-merge lagi, jadi kedua baris
+	hutang tetap terpisah. PINV lama yang masih memakai baris taxes DP_MARKER
+	sudah dijurnal lewat make_tax_gl_entries.
 	"""
-	from sth.buying_sth.custom.uang_muka_po import kurangi_baris_hutang
-
 	if any(t.description == DP_MARKER for t in doc.get("taxes") or []):
-		return 0
-
-	per_akun = potongan_per_akun(doc)
-	if not per_akun:
 		return 0
 
 	kurs = flt(doc.conversion_rate) or 1.0
 	cost_center = doc.cost_center or frappe.db.get_value("Company", doc.company, "cost_center")
-	total = 0
-	total_base = 0
-	for akun, jumlah in per_akun.items():
-		jumlah_base = flt(jumlah * kurs, doc.precision("total_potongan_uang_muka"))
+	presisi = doc.precision("total_potongan_uang_muka")
+	ditambahkan = 0
+
+	for row in doc.get("potongan_uang_muka") or []:
+		jumlah = flt(row.potongan, presisi)
+		if not jumlah or not row.akun_uang_muka:
+			continue
+
+		jumlah_base = flt(jumlah * kurs, presisi)
+		keterangan = keterangan_potongan(row)
+
 		kredit = {
-			"account": akun,
+			"account": row.akun_uang_muka,
 			"against": doc.credit_to,
 			"credit": jumlah_base,
 			"credit_in_transaction_currency": jumlah,
 			"cost_center": cost_center,
 			"project": doc.project,
-			"remarks": _("Potongan uang muka PINV DP"),
 		}
-		kredit.update(party_potongan(doc, akun))
-		gl_entries.append(doc.get_gl_dict(kredit))
-		total += jumlah
-		total_base += jumlah_base
+		kredit.update(party_potongan(doc, row.akun_uang_muka))
+		gl_entries.append(tambah_keterangan(doc.get_gl_dict(kredit), keterangan))
 
-	if not kurangi_baris_hutang(doc, gl_entries, total, total_base):
 		gl_entries.append(
-			doc.get_gl_dict(
+			tambah_keterangan(doc.get_gl_dict(
 				{
 					"account": doc.credit_to,
 					"party_type": "Supplier",
 					"party": doc.supplier,
 					"due_date": doc.due_date,
-					"against": ", ".join(sorted(per_akun)),
-					"debit": total_base,
-					"debit_in_transaction_currency": total,
+					"against": row.akun_uang_muka,
+					"debit": jumlah_base,
+					"debit_in_transaction_currency": jumlah,
 					"against_voucher": doc.name,
 					"against_voucher_type": doc.doctype,
 					"cost_center": cost_center,
 					"project": doc.project,
 				},
 				doc.party_account_currency,
-			)
+			), keterangan)
 		)
+		ditambahkan += 2
 
-	return len(per_akun)
+	return ditambahkan
+
+
+def tambah_keterangan(gl, keterangan):
+	"""Keterangan potongan ditambahkan di belakang keterangan invoice.
+
+	get_gl_dict SthPurchaseInvoice menimpa remarks dengan keterangan invoice;
+	keterangan itu dipertahankan, lalu PINV DP dan pembayarannya disambung.
+	"""
+	gl.remarks = " | ".join(x for x in (gl.get("remarks"), keterangan) if x)
+	return gl
+
+
+def keterangan_potongan(row):
+	"""Keterangan jurnal: PINV DP dan Payment Entry yang melunasinya."""
+	pembayaran = frappe.db.sql_list(
+		"""
+		select distinct per.parent
+		from `tabPayment Entry Reference` per
+		join `tabPayment Entry` pe on pe.name = per.parent
+		where per.reference_doctype = 'Purchase Invoice' and per.reference_name = %s
+			and pe.docstatus = 1
+		order by per.parent
+		""",
+		row.purchase_invoice,
+	)
+	if pembayaran:
+		return _("Potongan uang muka {0}, dibayar {1}").format(row.purchase_invoice, ", ".join(pembayaran))
+
+	return _("Potongan uang muka {0}").format(row.purchase_invoice)
 
 
 def party_potongan(doc, akun):

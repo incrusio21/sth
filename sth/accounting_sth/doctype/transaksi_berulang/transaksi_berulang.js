@@ -129,13 +129,19 @@ frappe.ui.form.on('Transaksi Berulang', {
                     let item = pi.items[0];
                     if (item) {
                         let qty1_amount = item.rate; // 1 qty → pakai rate (harga satuan)
-                        let ppn = qty1_amount * 0.11;
-                        let pbbkb = frm.doc.pbbkb || 0;
+                        // PPN dan PBBKB diambil dari PINV, sebanding harga satuan terhadap
+                        // total item, karena satu Transaksi Berulang = satu unit. Dulu PPN
+                        // dihitung tetap 11% dan PBBKB tidak ikut, sehingga total per unit
+                        // lebih kecil dari hutang PINV-nya.
+                        let total_item = flt(pi.total) || flt(item.amount) || qty1_amount;
+                        let rasio = total_item ? qty1_amount / total_item : 0;
+                        let ppn = flt(flt(pi.total_ppn) * rasio, precision('ppn'));
+                        let pbbkb = flt(flt(pi.pbbkb) * rasio, precision('pbbkb'));
 
                         frm.set_value('dpp', qty1_amount);
                         frm.set_value('ppn', ppn);
                         frm.set_value('pbbkb', pbbkb);
-                        frm.set_value('total', qty1_amount + ppn);
+                        frm.set_value('total', qty1_amount + ppn + pbbkb);
                     }
 
                 }
@@ -381,9 +387,8 @@ function isi_jurnal_sewa(frm) {
     } else if (frm.doc.jenis_transaksi === 'LEASING') {
 
         if(frm.doc.tarik_purchase_invoice){
-            // 1. leasing_jurnal_debit → ambil dari Purchase Invoice → Supplier → hutang_leasing_procurement_settings
-            // child table tidak bisa dibaca langsung dari client tanpa parent doctype
-            // ("not a valid parent DocType"), jadi dibaca lewat server
+            // 1. leasing_jurnal_debit → akun hutang (credit_to) Purchase Invoice, supaya
+            // jurnal angsuran melunasi PINV di akun yang sama. Dibaca lewat server.
             frappe.call({
                 method: 'sth.accounting_sth.doctype.transaksi_berulang.transaksi_berulang.get_akun_hutang_leasing',
                 args: {
@@ -407,7 +412,7 @@ function isi_jurnal_sewa(frm) {
                     } else {
                         frappe.msgprint({
                             title: __('Akun Tidak Ditemukan'),
-                            message: __('Tidak ada akun untuk company {0} di tabel Hutang Leasing Procurement Settings supplier {1}.', [frm.doc.company, hasil.supplier]),
+                            message: __('Purchase Invoice {0} belum punya akun Credit To.', [frm.doc.tarik_purchase_invoice]),
                             indicator: 'red'
                         });
                     }

@@ -363,6 +363,13 @@ def kurangi_baris_hutang(doc, gl_entries, jumlah, jumlah_base=None):
 		)
 		entry["credit_in_transaction_currency"] = flt(entry.get("credit_in_transaction_currency")) - jumlah
 
+		# Uang muka/potongan menutup seluruh tagihan: baris hutangnya jadi 0 dan
+		# harus dibuang, karena GL Entry tanpa debit dan kredit ditolak
+		# ("Either debit or credit amount is required"). Hutangnya memang nol,
+		# jadi invoice langsung lunas.
+		if not flt(entry["credit"], 2) and not flt(entry["credit_in_account_currency"], 2):
+			gl_entries.remove(entry)
+
 		return True
 
 	return False
