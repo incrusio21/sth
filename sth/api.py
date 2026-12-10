@@ -27,6 +27,7 @@ def create_sq():
 
 	rfq_name = decrypt(data.get("rfq"))
 	items_data = json.loads(data.get("items"))
+	pr_sr = frappe.db.get_value("Request for Quotation Item",{"parent":rfq_name},["material_request"])
 
 	doc_sq = frappe.new_doc("Supplier Quotation")
 	doc_sq.supplier = data.get('supplier')
@@ -56,6 +57,7 @@ def create_sq():
 		child.rate = items_data["rate"][idx]
 		child.qty = items_data["qty"][idx]
 		child.request_for_quotation = rfq_name
+		child.material_request = pr_sr
 
 
 	doc_sq.biaya_ongkos = flt(charges_and_discount.get('ongkos_angkut'))
