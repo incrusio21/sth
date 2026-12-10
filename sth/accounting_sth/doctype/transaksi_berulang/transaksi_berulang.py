@@ -79,7 +79,7 @@ class TransaksiBerulang(Document):
 		)
 
 
-		total_biaya_admin = doc.biaya_admin+doc.admin_polis
+		total_biaya_admin = flt(doc.biaya_admin) + flt(doc.admin_polis)
 
 		# biaya admin
 		gl_entries.append(
@@ -180,12 +180,23 @@ class TransaksiBerulang(Document):
 		)
 
 
-		# Simpan semua GL Entry
+		# Simpan semua GL Entry. Baris bernilai nol (uang muka, biaya admin,
+		# asuransi, atau PPN yang kosong) dilewati: GL Entry tanpa debit dan
+		# kredit ditolak ("Either debit or credit amount is required").
 		for gl in gl_entries:
+			if not flt(gl.debit, 2) and not flt(gl.credit, 2):
+				continue
 			gl.flags.ignore_permissions = True
 			gl.insert()
 
-		make_payment_ledger_entry(doc)
+		# Yang melunasi PINV: semua baris debit ke akun hutang PINV yang
+		# against_voucher-nya PINV itu (angsuran dan pembayaran pertama).
+		dibayar = sum(
+			flt(gl.debit) - flt(gl.credit)
+			for gl in gl_entries
+			if gl.against_voucher == doc.tarik_purchase_invoice and gl.account == doc.leasing_jurnal_debit
+		)
+		make_payment_ledger_entry(doc, dibayar)
 
 		frappe.msgprint(_("GL Entry berhasil dibuat."), indicator="green", alert=True)
 
@@ -208,23 +219,33 @@ class TransaksiBerulang(Document):
 		frappe.db.sql(
 			"""
 			UPDATE `tabPayment Ledger Entry`
-			SET is_cancelled = 1,
-				docstatus    = 2
+			SET delinked  = 1,
+				docstatus = 2
 			WHERE voucher_type = %s
 			  AND voucher_no   = %s
-			  AND is_cancelled = 0
+			  AND delinked     = 0
 			""",
 			(doc.doctype, doc.name),
 		)
+		# Tabel PLE tidak punya kolom is_cancelled; dulu query ini error. Yang
+		# dipakai ERPNext untuk menandai PLE batal adalah delinked.
+		update_outstanding_pinv(doc)
 
 		frappe.msgprint(_("GL Entry & Payment Ledger Entry berhasil dibatalkan."), indicator="orange", alert=True)
 
 
-def make_payment_ledger_entry(doc):
+def make_payment_ledger_entry(doc, dibayar=None):
+	"""Payment Ledger Entry yang melunasi Purchase Invoice yang ditarik.
+
+	Tandanya negatif seperti PLE pembayaran ERPNext: untuk akun Payable, PLE
+	invoice positif (hutang) dan PLE pembayaran negatif. Dulu positif, sehingga
+	malah menambah hutang, dan outstanding PINV tidak pernah dihitung ulang.
 	"""
-	Buat Payment Ledger Entry untuk melunasi/mengaitkan
-	Transaksi Berulang Leasing terhadap Purchase Invoice.
-	"""
+	if dibayar is None:
+		dibayar = flt(doc.total_kredit)
+	if not flt(dibayar, 2):
+		return
+
 	# Ambil currency dari Purchase Invoice yang direferensikan
 	invoice_currency = frappe.db.get_value(
 		"Purchase Invoice",
@@ -244,8 +265,8 @@ def make_payment_ledger_entry(doc):
 		"voucher_no"                     : doc.name,
 		"against_voucher_type"           : "Purchase Invoice",
 		"against_voucher_no"             : doc.tarik_purchase_invoice,
-		"amount"                         : doc.total_kredit,
-		"amount_in_account_currency"     : doc.total_kredit,
+		"amount"                         : -flt(dibayar),
+		"amount_in_account_currency"     : -flt(dibayar),
 		"account_currency"               : invoice_currency,
 	})
 
@@ -258,6 +279,20 @@ def make_payment_ledger_entry(doc):
 		ple.name,
 		"docstatus",
 		1
+	)
+
+	update_outstanding_pinv(doc)
+
+
+def update_outstanding_pinv(doc):
+	"""Hitung ulang outstanding dan status PINV dari payment ledger."""
+	from erpnext.accounts.utils import update_voucher_outstanding
+
+	if not doc.tarik_purchase_invoice or not doc.leasing_jurnal_debit:
+		return
+
+	update_voucher_outstanding(
+		"Purchase Invoice", doc.tarik_purchase_invoice, doc.leasing_jurnal_debit, "Supplier", doc.vendor
 	)
 
 # ─────────────────────────────────────────────────────────────────────────────
