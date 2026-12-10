@@ -1,8 +1,9 @@
 import frappe
 from frappe.utils import add_years, getdate, today
 
+from sth.hr_customize.kode_leave_type import KODE_CUTI, berkode, leave_type_berkode, leave_type_utama
+
 POLICY = "HR-LPOL-2026-00003"
-LEAVE_TYPE = "Cuti"
 #GRADE_DIKECUALIKAN = "NON STAFF"
 #TIPE_KARYAWAN = "PKWTT"
 
@@ -19,10 +20,12 @@ def alokasi_per_grade(tanggal=None, dry_run=1):
 	awal_tahun = getdate(f"{tanggal.year}-01-01")
 	akhir_tahun = getdate(f"{tanggal.year}-12-31")
 
+	# Leave Type Cuti dicari lewat kode C, bukan nama.
+	leave_type_cuti = leave_type_berkode(KODE_CUTI)
 	policy = frappe.get_doc("Leave Policy", POLICY)
 	hari_per_grade = {}
 	for d in policy.leave_policy_details:
-		if d.leave_type == LEAVE_TYPE and d.grade:
+		if berkode(d.leave_type, KODE_CUTI) and d.grade:
 			hari_per_grade[d.grade] = d.annual_allocation
 
 	karyawan = frappe.get_all(
@@ -48,7 +51,7 @@ def alokasi_per_grade(tanggal=None, dry_run=1):
 			"Leave Allocation",
 			{
 				"employee": emp.name,
-				"leave_type": LEAVE_TYPE,
+				"leave_type": ("in", leave_type_cuti),
 				"docstatus": 1,
 				"from_date": ("<=", akhir_tahun),
 				"to_date": (">=", dari),
@@ -63,7 +66,7 @@ def alokasi_per_grade(tanggal=None, dry_run=1):
 			try:
 				la = frappe.new_doc("Leave Allocation")
 				la.employee = emp.name
-				la.leave_type = LEAVE_TYPE
+				la.leave_type = leave_type_utama(KODE_CUTI)
 				la.from_date = dari
 				la.to_date = akhir_tahun
 				la.new_leaves_allocated = hari

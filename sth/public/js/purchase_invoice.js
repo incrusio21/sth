@@ -61,7 +61,7 @@ frappe.ui.form.on("Purchase Invoice", {
             // frappe.model.sync + frm.refresh() instead of adding rows one by one,
             // so the "items_add" child-table event never fires for that flow.
             // Re-sync the PPN 12% row here so pakai_ppn isn't left empty.
-            if (frm.doc.pakai_ppn && !(frm.doc.ppn || []).some(row => row.type === "PPN 12%")) {
+            if (frm.doc.pakai_ppn && !ada_baris_ppn(frm)) {
                 frm.trigger('pakai_ppn')
             }
         }
@@ -236,6 +236,8 @@ frappe.ui.form.on("Purchase Invoice", {
                     pilih_proposal_retensi(frm);
                 }, __("Get Items From"));
         }
+
+        setup_potongan_uang_muka(frm);
 
         // Isi PI pembayaran retensi ditentukan server dari tabel retensi_invoice.
         if (frm.doc.pembayaran_retensi) {
@@ -499,28 +501,46 @@ frappe.ui.form.on("Purchase Invoice", {
 
     get_tax_template(frm) {
         frappe.provide('frappe.refererence.__ref_tax')
+        // Cache akun dipakai bersama PO/SQ/PI sepanjang sesi browser; kalau dibuat untuk
+        // company lain, buang supaya PI tidak membawa akun company yang salah
+        // ("Account ... - TML does not belong to company PT. ALAO KUNING").
+        const ref_lama = frm.doc.docstatus == 0 ? sth.ref_tax.reset_jika_beda_company(frm.doc.company) : {}
         if (Object.keys(frappe.refererence.__ref_tax).length === 0 && frm.doc.docstatus == 0) {
             if (!frm.doc.company) return
 
-            frappe.xcall("sth.custom.supplier_quotation.get_taxes_template", { "company": frm.doc.company }).then((res) => {
+            const company = frm.doc.company
+            frappe.xcall("sth.custom.supplier_quotation.get_taxes_template", { "company": company }).then((res) => {
+                // jawaban untuk company yang sudah diganti lagi: abaikan
+                if (company !== frm.doc.company) return
+                frappe.refererence.__ref_tax = {}
+                frappe.refererence.__ref_tax_company = company
                 for (const row of res) {
-                    if (frm.is_new()) {
+                    frappe.refererence.__ref_tax[row.type] = row
+                }
+
+                sth.ref_tax.ganti_akun_company(frm, ref_lama)
+
+                if (frm.is_new()) {
+                    for (const row of res) {
+                        if ((frm.doc.taxes || []).some((t) => t.account_head === row.account)) continue
                         let taxes = frm.add_child('taxes')
                         taxes.account_head = row.account
                         taxes.add_deduct_tax = "Add"
                         taxes.charge_type = "Actual"
                         frm.script_manager.trigger(taxes.doctype, taxes.name, "account_head")
                     }
-                    frappe.refererence.__ref_tax[row.type] = row
                 }
             })
         }
 
-        if (!frm._diskon_account && frm.doc.company) {
-            frappe.db.get_value("Account", { account_number: "5112999", company: frm.doc.company }, "name").then(r => {
-                if (r && r.message && r.message.name) {
-                    frm._diskon_account = r.message.name
-                }
+        // Akun diskon per company; ambil ulang kalau company berganti.
+        if (frm.doc.company && frm._diskon_account_company !== frm.doc.company) {
+            const company = frm.doc.company
+            frm._diskon_account_company = company
+            frm._diskon_account = null
+            frappe.db.get_value("Account", { account_number: "5112999", company: company }, "name").then(r => {
+                if (company !== frm.doc.company) return
+                frm._diskon_account = (r && r.message && r.message.name) || null
             })
         }
 
@@ -618,9 +638,10 @@ frappe.ui.form.on("Purchase Invoice", {
 
         // Dihitung dari tabel advances, bukan dari frm.doc.total_advance, supaya
         // tidak bergantung pada urutan handler erpnext yang mengisi total_advance.
+        // Potongan PINV DP ikut mengurangi, sama dengan total_advance di server.
         const total_advance = (frm.doc.advances || []).reduce(
             (total, row) => total + flt(row.allocated_amount), 0
-        )
+        ) + flt(frm.doc.total_potongan_uang_muka)
 
         frm.doc.grand_total_setelah_dp = flt(frm.doc.rounded_total || frm.doc.grand_total) - total_advance
         frm.refresh_field('grand_total_setelah_dp')
@@ -958,17 +979,22 @@ const TAX_ROW_FIELDS = ["account_head", "charge_type", "add_deduct_tax", "catego
 // yang dicentang pph dikurangi retensi bagiannya sendiri.
 // PPN dan PPh tidak dikenakan pada charges (materai dsb.), jadi total charges
 // dikeluarkan dari dasar pajak walau ikut di sub total.
+// Potongan uang muka DP juga dikeluarkan: PPN/PPh bagian DP sudah dikenakan di
+// PINV DP. Untuk PPh item yang dicentang, potongannya dibagi sebanding nilai item.
 function base_vat(frm, parentfield) {
     const retensi = flt(frm.doc.retensi) / 100;
+    const potongan_dp = flt(frm.doc.total_potongan_uang_muka);
     if (parentfield === "pph_lainnya") {
         const dicentang = (frm.doc.items || []).filter((r) => r.pph);
         if (dicentang.length) {
             const total = dicentang.reduce((total, r) => total + flt(r.amount), 0);
-            return total - total * retensi;
+            const total_items = (frm.doc.items || []).reduce((sum, r) => sum + flt(r.amount), 0);
+            const potongan = total_items ? potongan_dp * total / total_items : 0;
+            return total - total * retensi - potongan;
         }
-        return flt(frm.doc.sub_total) - total_charges_dasar_pajak(frm) - retensi_dasar_pajak(frm);
+        return flt(frm.doc.sub_total) - total_charges_dasar_pajak(frm) - retensi_dasar_pajak(frm) - potongan_dp;
     }
-    return flt(frm.doc.sub_total) - total_charges_dasar_pajak(frm) - flt(frm.doc.jumlah_diskon) - retensi_dasar_pajak(frm);
+    return flt(frm.doc.sub_total) - total_charges_dasar_pajak(frm) - flt(frm.doc.jumlah_diskon) - retensi_dasar_pajak(frm) - potongan_dp;
 }
 
 function total_charges_dasar_pajak(frm) {
@@ -1006,7 +1032,8 @@ function sync_to_taxes(frm) {
     new_rows.forEach(data => Object.assign(frm.add_child("taxes"), data));
 
     frm.refresh_field("taxes");
-    frm.trigger("calculate_taxes_and_totals");
+    // Grand total berubah, jadi Grand Total Setelah DP ikut dihitung ulang.
+    frm.trigger("calculate_taxes_and_totals").then(() => frm.trigger("set_grand_total_setelah_dp"));
 }
 
 const RETENSI_MARKER = "__from_retensi__";
@@ -1030,6 +1057,72 @@ function build_retensi_tax_rows(frm) {
         description: RETENSI_MARKER,
     }]
 }
+
+// Potongan PINV DP tidak lagi jadi baris taxes: grand total tetap penuh dan
+// potongannya mengurangi Grand Total Setelah DP (server menambahkannya ke
+// total_advance). Baris taxes lama ikut terbuang oleh sync_to_taxes.
+function setup_potongan_uang_muka(frm) {
+    const grid = frm.fields_dict.potongan_uang_muka?.grid;
+    if (!grid) return;
+
+    grid.cannot_add_rows = true;
+    grid.wrapper.find(".grid-add-row").hide();
+    grid.clear_custom_buttons?.();
+    if (frm.doc.docstatus !== 0) return;
+
+    grid.add_custom_button(__("Tarik dari PINV DP"), () => {
+        frm.call({ method: "ambil_potongan_uang_muka", doc: frm.doc, freeze: true }).then(() => {
+            frm.refresh_fields();
+            calculate_sub_total(frm);
+            if (!(frm.doc.potongan_uang_muka || []).length) {
+                frappe.show_alert({ message: __("Tidak ada PINV DP lunas yang bisa dipotong."), indicator: "orange" });
+            }
+        });
+    });
+}
+
+// PPN/PPh PINV DP yang ikut terpotong, sebanding potongan terhadap nilai DP.
+// Cuma tampilan, sama dengan hitung_pajak_potongan di server; jurnal tidak memakainya.
+function hitung_pajak_potongan(row) {
+    const rasio = flt(row.nilai_dp) ? flt(row.potongan) / flt(row.nilai_dp) : 0;
+    row.ppn_potongan = flt(flt(row.ppn_pinv_dp) * rasio, precision("ppn_potongan", row));
+    row.pph_potongan = flt(flt(row.pph_pinv_dp) * rasio, precision("pph_potongan", row));
+    row.potongan_termasuk_pajak = flt(
+        flt(row.potongan) + row.ppn_potongan - row.pph_potongan,
+        precision("potongan_termasuk_pajak", row)
+    );
+}
+
+function hitung_total_potongan_uang_muka(frm) {
+    const baris = frm.doc.potongan_uang_muka || [];
+    baris.forEach(hitung_pajak_potongan);
+    frm.refresh_field("potongan_uang_muka");
+
+    const total = baris.reduce((sum, r) => sum + flt(r.potongan), 0);
+    const total_pajak = baris.reduce((sum, r) => sum + flt(r.potongan_termasuk_pajak), 0);
+    frm.set_value("total_potongan_uang_muka", flt(total, precision("total_potongan_uang_muka", frm.doc)));
+    frm.set_value("total_potongan_termasuk_pajak", flt(total_pajak, precision("total_potongan_termasuk_pajak", frm.doc)));
+    frm.trigger("set_grand_total_setelah_dp");
+    // sub_total baru dihitung before_save, jadi di PINV hasil mapping yang belum
+    // disimpan masih 0 dan dasar PPN/PPh jadi minus. calculate_sub_total
+    // menghitungnya lalu menjalankan recalculate_vat_details.
+    calculate_sub_total(frm);
+}
+
+frappe.ui.form.on("Potongan Uang Muka Purchase Invoice", {
+    potongan(frm, cdt, cdn) {
+        const row = locals[cdt][cdn];
+        if (flt(row.potongan) > flt(row.sisa_dp)) {
+            frappe.model.set_value(cdt, cdn, "potongan", flt(row.sisa_dp));
+            frappe.show_alert({ message: __("Potongan dibatasi sisa DP."), indicator: "orange" });
+            return;
+        }
+        hitung_total_potongan_uang_muka(frm);
+    },
+    potongan_uang_muka_remove(frm) {
+        hitung_total_potongan_uang_muka(frm);
+    },
+});
 
 function build_diskon_tax_rows(frm) {
     const jumlah_diskon = frm.doc.jumlah_diskon || 0
@@ -1193,16 +1286,22 @@ function toggle_kegiatan_unit_columns(frm) {
     frm.fields_dict.items.grid.refresh();
 }
 
+// Baris PPN yang sudah terisi tipenya, misalnya PPnBM yang terbawa dari PO/PR.
+// PPN 12% default hanya diisi kalau belum ada satu pun, supaya tidak menumpuk
+// pajak kedua di atas PPN yang sudah dipilih.
+function ada_baris_ppn(frm) {
+    return (frm.doc.ppn || []).some(row => row.type);
+}
+
 async function toggle_ppn_12(frm) {
     const PPN_TYPE = "PPN 12%";
 
     if (frm.doc.pakai_ppn) {
-        const exists = (frm.doc.ppn || []).some(row => row.type === PPN_TYPE);
-        if (!exists) {
+        if (!ada_baris_ppn(frm)) {
             // percentage di-fetch dari Tax Rate.rate saat simpan; kalau diisi angka
             // lain di sini, hitungan sebelum dan sesudah simpan berbeda.
             const { message } = await frappe.db.get_value("Tax Rate", PPN_TYPE, "rate");
-            if ((frm.doc.ppn || []).some(row => row.type === PPN_TYPE)) return;
+            if (ada_baris_ppn(frm)) return;
 
             let row = frm.add_child("ppn");
             row.type = PPN_TYPE;

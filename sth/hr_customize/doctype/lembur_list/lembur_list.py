@@ -10,6 +10,7 @@ from frappe.model.document import Document
 
 from sth.utils import generate_duplicate_key
 from sth.hr_customize import get_overtime_settings
+from sth.hr_customize.kode_leave_type import KODE_OFF_HARI_KE_7, berkode
 
 class LemburList(Document):
 	
@@ -134,7 +135,7 @@ class LemburList(Document):
 				frappe.throw('Employee did not check out on {}'.format(format_date(row.overtime_date, "dd-mm-yyyy")))
 
 			is_present = att_status.status == "Present"
-			is_off_hari_ke_7 = att_status.status == "On Leave" and att_status.leave_type == "OFF Hari Ke 7"
+			is_off_hari_ke_7 = att_status.status == "On Leave" and berkode(att_status.leave_type, KODE_OFF_HARI_KE_7)
 
 			if not (is_present or is_off_hari_ke_7):
 				frappe.throw(

@@ -1,6 +1,8 @@
 import frappe
 from datetime import date, timedelta
 
+from sth.hr_customize.kode_leave_type import KODE_PERJALANAN_DINAS
+
 def create_employee_advance(self, method):
 	company = frappe.get_doc("Company", self.company)
 	account = frappe.get_doc("Account", company.default_receivable_account)
@@ -39,6 +41,11 @@ def create_attendance(self,method):
 	if not start_date or not end_date:
 		frappe.throw("Please set Estimate Depart and Arrival Date before submitting.")
 
+	# Leave Type dicari lewat kode PD, sama dengan hitungan hari dinas di slip.
+	leave_type = frappe.db.get_value("Leave Type", {"status_code": KODE_PERJALANAN_DINAS}, "name")
+	if not leave_type:
+		frappe.throw(f"Leave Type dengan kode {KODE_PERJALANAN_DINAS} belum ada.")
+
 	current_date = start_date
 	while current_date <= end_date:
 		if frappe.db.exists("Attendance", {
@@ -55,7 +62,7 @@ def create_attendance(self,method):
 		doc.company = self.company
 		doc.unit = self.unit
 		doc.status = "On Leave"
-		doc.leave_type = "Perjalanan Dinas"
+		doc.leave_type = leave_type
 		doc.attendance_date = current_date
 		doc.submit()
 

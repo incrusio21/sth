@@ -161,3 +161,8 @@ sth.patches.repost_jurnal_ppd
 # dan total_hari_dinas dihitung per hari (32507c19), lalu menulisnya langsung
 # tanpa save supaya tidak muncul di history. Jalankan sesudah restart.
 # Default-nya uji coba; tulis dengan --kwargs "{'terapkan': 1}".
+# pindahkan_akun_pe_purchase_invoice juga tidak didaftarkan: memindah paid_to,
+# GL, dan Payment Ledger Payment Entry submit yang membayar Purchase Invoice ke
+# akun selain credit_to-nya (mis. 2111091 Pemasok untuk PINV BAPP 2111092
+# Kontraktor), lalu outstanding invoice dihitung ulang. Default-nya uji coba;
+# tulis dengan --kwargs "{'payment_entry': 'ACC-PAY-...', 'terapkan': 1}".

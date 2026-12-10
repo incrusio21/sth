@@ -1,6 +1,8 @@
 import frappe
 from hrms.hr.doctype.leave_application.leave_application import LeaveApplication, get_leave_allocation_records, get_allocation_expiry_for_cf_leaves, get_leaves_for_period, get_remaining_leaves, get_leave_allocation_records, get_leaves_pending_approval_for_period, get_leave_approver, get_leave_balance_on
 from datetime import date
+
+from sth.hr_customize.kode_leave_type import KODE_CUTI, berkode
 import datetime
 from frappe.utils import (
 	add_days,
@@ -16,10 +18,29 @@ from frappe.utils import (
 )
 
 
+KRITERIA_WAJIB_LAMPIRAN = "Wajib Lampiran"
+KRITERIA_TANPA_LAMPIRAN = "Tanpa Lampiran"
+
+
 class LeaveApplication(LeaveApplication):
 	def onload(self):
 		# frappe.throw(str(frappe.session))
 		pass
+
+	def document_kriteria(self):
+		"""Criteria Type Kriteria Dokumen Finance yang dipakai tab Upload File.
+
+		Mengikuti centang Wajib Lampiran di Leave Type, bukan nama Leave Type,
+		supaya tetap jalan walau Leave Type-nya di-rename.
+		"""
+		if self.leave_type and frappe.db.get_value("Leave Type", self.leave_type, "wajib_lampiran"):
+			return KRITERIA_WAJIB_LAMPIRAN
+
+		return KRITERIA_TANPA_LAMPIRAN
+
+	def on_update(self):
+		super().on_update()
+		sinkron_kriteria_upload(self)
 
 	def validate_dates_across_allocation(self):
 		# Tipe Tanpa Allocation memang tidak punya Leave Allocation, jadi tidak
@@ -57,6 +78,73 @@ class LeaveApplication(LeaveApplication):
 			)
 
 
+def kriteria_master(doctype, criteria_type):
+	"""Baris Kriteria Dokumen Finance untuk doctype + Criteria Type, urut idx."""
+	parent = frappe.db.get_value(
+		"Kriteria Dokumen Finance", {"dokumen_finance": doctype, "criteria_type": criteria_type}, "name"
+	)
+	if not parent:
+		return []
+
+	fields = ["rincian_dokumen_finance", "mandatory"]
+	if frappe.get_meta("Kriteria Satuan Dokumen Finance").has_field("mandatory_condition"):
+		fields.append("mandatory_condition")
+
+	return frappe.get_all(
+		"Kriteria Satuan Dokumen Finance",
+		filters={"parent": parent, "parenttype": "Kriteria Dokumen Finance"},
+		fields=fields,
+		order_by="idx",
+	)
+
+
+def sinkron_kriteria_upload(doc):
+	"""Samakan daftar berkas Kriteria Upload Document dengan Leave Type sekarang.
+
+	Kriteria Upload Document dibuat sekali oleh create_kriteria_upload_document
+	(on_update "*") dan sesudahnya tidak pernah disentuh lagi, jadi Leave Type
+	yang diganti dari Cuti ke Sakit (atau sebaliknya) tidak mengubah daftarnya.
+	File yang sudah diupload tetap dipakai kalau nama berkasnya sama. File untuk
+	berkas yang tidak ada di daftar baru dipertahankan sebagai baris tidak
+	wajib supaya tidak hilang.
+	"""
+	nama = frappe.db.get_value(
+		"Kriteria Upload Document", {"voucher_type": doc.doctype, "voucher_no": doc.name}, "name"
+	)
+	if not nama:
+		# Belum ada: create_kriteria_upload_document yang membuatnya, sudah
+		# memakai document_kriteria().
+		return
+
+	kud = frappe.get_doc("Kriteria Upload Document", nama)
+	seharusnya = kriteria_master(doc.doctype, doc.document_kriteria())
+
+	sekarang = [(row.rincian_dokumen_finance, row.mandatory) for row in kud.file_upload]
+	if sekarang == [(row.rincian_dokumen_finance, row.mandatory) for row in seharusnya]:
+		return
+
+	file_lama = {row.rincian_dokumen_finance: row.upload_file for row in kud.file_upload if row.upload_file}
+
+	baris = []
+	for row in seharusnya:
+		baris.append({
+			"rincian_dokumen_finance": row.rincian_dokumen_finance,
+			"mandatory": row.mandatory,
+			"mandatory_condition": row.get("mandatory_condition"),
+			"upload_file": file_lama.pop(row.rincian_dokumen_finance, None),
+		})
+
+	for rincian, upload_file in file_lama.items():
+		baris.append({"rincian_dokumen_finance": rincian, "mandatory": 0, "upload_file": upload_file})
+
+	if not baris:
+		frappe.delete_doc("Kriteria Upload Document", kud.name, ignore_permissions=True)
+		return
+
+	kud.set("file_upload", baris)
+	kud.save(ignore_permissions=True)
+
+
 def is_tanpa_allocation(leave_type):
 	if not leave_type or not frappe.get_meta("Leave Type").has_field("tanpa_allocation"):
 		return False
@@ -87,7 +175,7 @@ def get_leave_balance_on_custom(
 	cuti_bersama = 0
 
 	# Deduct cuti bersama from balance if leave type is Cuti
-	if leave_type == "Cuti" and allocation.get("from_date"):
+	if berkode(leave_type, KODE_CUTI) and allocation.get("from_date"):
 		cuti_bersama = get_cuti_bersama_in_period(
 			employee=employee,
 			from_date=allocation.from_date,
@@ -136,7 +224,7 @@ def get_leave_details_custom(employee, date, for_salary_slip=False):
 		leaves_pending = get_leaves_pending_approval_for_period(employee, d, allocation.from_date, to_date)
 		expired_leaves = allocation.total_leaves_allocated - (remaining_leaves + leaves_taken)
 		cuti_bersama = 0
-		if d  == "Cuti" and date:
+		if berkode(d, KODE_CUTI) and date:
 			cuti_bersama = get_cuti_bersama_in_period(
 				employee=employee,
 				from_date=date,

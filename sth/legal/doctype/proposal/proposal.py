@@ -497,6 +497,7 @@ def get_mapped_purchase_invoice(source_name, target_doc=None, ignore_permissions
 	"""lewati_izin_sumber: dipanggil dari BAPP yang izin bacanya sudah dicek,
 	jadi user PINV tidak wajib punya hak baca Proposal. Hak buat PINV tetap dicek
 	dan PINV hasilnya tetap disimpan dengan permission biasa."""
+	from sth.legal.custom.potongan_uang_muka_dp import siapkan_potongan_saat_mapping
 	from sth.legal.custom.tax_validation import set_pajak_purchase_invoice
 
 	if lewati_izin_sumber:
@@ -518,6 +519,8 @@ def get_mapped_purchase_invoice(source_name, target_doc=None, ignore_permissions
 		
 		target.invoice_type = "SPK"
 		target.term_detail = term
+		# Uang muka DP Proposal dipotong dulu supaya ikut keluar dari DPP pajak
+		siapkan_potongan_saat_mapping(target)
 		set_pajak_purchase_invoice(source, target)
 		target.run_method("calculate_taxes_and_totals")
 		target.set_payment_schedule()

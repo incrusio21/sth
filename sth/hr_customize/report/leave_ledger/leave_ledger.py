@@ -5,6 +5,8 @@ import frappe
 from frappe import _
 from frappe.query_builder.functions import Date
 
+from sth.hr_customize.kode_leave_type import KODE_CUTI, berkode, leave_type_berkode
+
 Filters = frappe._dict
 
 
@@ -161,8 +163,8 @@ def get_data(filters: Filters) -> list[dict]:
 	query = query.orderby(Ledger.employee, Ledger.leave_type, Ledger.from_date)
 	result = query.run(as_dict=True)
 
-	# Inject cuti bersama rows if leave_type is Cuti or no leave_type filter
-	if not filters.get("leave_type") or filters.get("leave_type") == "Cuti":
+	# Inject cuti bersama rows if leave_type is Cuti (kode C) or no leave_type filter
+	if not filters.get("leave_type") or berkode(filters.get("leave_type"), KODE_CUTI):
 		result = inject_cuti_bersama_rows(result, filters)
 
 	result = add_total_row(result, filters)
@@ -204,7 +206,7 @@ def inject_cuti_bersama_rows(result: list[dict], filters: Filters) -> list[dict]
 
 	from_date, to_date = filters.get("from_date"), filters.get("to_date")
 
-	employees_in_result = list(set([row.employee for row in result if row.leave_type == "Cuti"]))
+	employees_in_result = list(set([row.employee for row in result if berkode(row.leave_type, KODE_CUTI)]))
 
 	if filters.get("employee"):
 		employees_in_result = [filters.get("employee")]
@@ -224,12 +226,12 @@ def inject_cuti_bersama_rows(result: list[dict], filters: Filters) -> list[dict]
 			"Leave Allocation",
 			{
 				"employee": employee,
-				"leave_type": "Cuti",
+				"leave_type": ["in", leave_type_berkode(KODE_CUTI)],
 				"docstatus": 1,
 				"from_date": ["<=", to_date],
 				"to_date": [">=", from_date],
 			},
-			["from_date", "to_date"],
+			["from_date", "to_date", "leave_type"],
 			as_dict=True,
 		)
 
@@ -247,6 +249,10 @@ def inject_cuti_bersama_rows(result: list[dict], filters: Filters) -> list[dict]
 
 		cuti_bersama_count = len(cb_dates)
 
+		# Nama Leave Type Cuti untuk baris cuti bersama: dari allocation-nya,
+		# kalau tidak ada dari Leave Type pertama berkode C.
+		leave_type_cuti = (allocation and allocation.leave_type) or leave_type_berkode(KODE_CUTI)[0]
+
 		# Inject cuti bersama rows
 		for cb in cb_dates:
 			result.append(frappe._dict({
@@ -256,7 +262,7 @@ def inject_cuti_bersama_rows(result: list[dict], filters: Filters) -> list[dict]
 				"date": cb.holiday_date,
 				"from_date": cb.holiday_date,
 				"to_date": cb.holiday_date,
-				"leave_type": "Cuti",
+				"leave_type": leave_type_cuti,
 				"transaction_type": "Cuti Bersama",
 				"transaction_name": cb.description or "Cuti Bersama",
 				"leaves": -1,
@@ -272,7 +278,7 @@ def inject_cuti_bersama_rows(result: list[dict], filters: Filters) -> list[dict]
 			for row in result:
 				if (
 					row.get("employee") == employee
-					and row.get("leave_type") == "Cuti"
+					and berkode(row.get("leave_type"), KODE_CUTI)
 					and row.get("is_expired") == 1
 					and row.get("transaction_type") == "Leave Allocation"
 				):

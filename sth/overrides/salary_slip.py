@@ -35,6 +35,15 @@ from frappe.model.mapper import get_mapped_doc
 
 LEAVE_CODE_MAP = "leave_code_map"
 
+# Slip mencari Leave Type lewat kode, bukan nama, supaya nama Leave Type bebas
+# diganti. KODE_PERJALANAN_DINAS tetap diekspor dari sini untuk travel_request.
+from sth.hr_customize.kode_leave_type import (
+	KODE_CUTI,
+	KODE_OFF_HARI_KE_7,
+	KODE_PERJALANAN_DINAS,
+	leave_type_berkode,
+)
+
 # component_type Employee Payment Log beban perusahaan dari Daftar BPJS
 BPJS_PERUSAHAAN = "BPJS Perusahaan"
 
@@ -759,7 +768,7 @@ class SalarySlip(SalarySlip):
 				(Attendance.attendance_date.between(self.actual_start_date, self.actual_end_date))
 				& (Attendance.employee == self.employee)
 				& (Attendance.docstatus == 1)
-				& (Attendance.leave_type == "Cuti")
+				& (Attendance.leave_type.isin(leave_type_berkode(KODE_CUTI)))
 			)
 		)
 		
@@ -777,7 +786,7 @@ class SalarySlip(SalarySlip):
 			)
 			.where(
 				(LeaveAllocation.employee == self.employee)
-				& (LeaveAllocation.leave_type == "Cuti")
+				& (LeaveAllocation.leave_type.isin(leave_type_berkode(KODE_CUTI)))
 				& (LeaveAllocation.from_date <= self.end_date)
 				& (LeaveAllocation.to_date >= self.start_date)
 				& (LeaveAllocation.docstatus == 1)
@@ -799,7 +808,7 @@ class SalarySlip(SalarySlip):
 				& (Attendance.attendance_date < self.start_date)
 				& (Attendance.employee == self.employee)
 				& (Attendance.docstatus == 1)
-				& (Attendance.leave_type == "Cuti")
+				& (Attendance.leave_type.isin(leave_type_berkode(KODE_CUTI)))
 			)
 		)
 		
@@ -995,8 +1004,8 @@ class SalarySlip(SalarySlip):
 				& (Attendance.employee == self.employee)
 				& (Attendance.docstatus == 1)
 				& (
-					(Attendance.status.isin(["7th Day Off", "OFF Hari Ke 7"]))
-					| (Attendance.leave_type == "OFF Hari Ke 7")
+					(Attendance.status.isin(["7th Day Off", *leave_type_berkode(KODE_OFF_HARI_KE_7)]))
+					| (Attendance.leave_type.isin(leave_type_berkode(KODE_OFF_HARI_KE_7)))
 				)
 			)
 		)
@@ -1005,18 +1014,24 @@ class SalarySlip(SalarySlip):
 
 	def _get_dinas_days(self) -> float:
 		# Jumlah hari, bukan jumlah Travel Request: submit Travel Request membuat
-		# Attendance On Leave "Perjalanan Dinas" per hari, dan PD juga bisa diinput
-		# langsung sebagai Attendance tanpa Travel Request.
+		# Attendance PD per hari, dan PD juga bisa diinput langsung sebagai
+		# Attendance tanpa Travel Request.
+		# Dikenali dari kode PD (status_code Leave Type, atau Attendance kalau
+		# leave type kosong), bukan nama Leave Type, supaya tidak bergantung pada
+		# penulisan nama. Present dikecualikan karena sudah masuk hari hadir.
 		Attendance = frappe.qb.DocType("Attendance")
+		LeaveType = frappe.qb.DocType("Leave Type")
 		query = (
 			frappe.qb.from_(Attendance)
+			.left_join(LeaveType)
+			.on(Attendance.leave_type == LeaveType.name)
 			.select(Count("*"))
 			.where(
 				(Attendance.attendance_date.between(self.actual_start_date, self.actual_end_date))
 				& (Attendance.employee == self.employee)
 				& (Attendance.docstatus == 1)
-				& (Attendance.status == "On Leave")
-				& (Attendance.leave_type == "Perjalanan Dinas")
+				& (Attendance.status != "Present")
+				& (IfNull(LeaveType.status_code, Attendance.status_code) == KODE_PERJALANAN_DINAS)
 			)
 		)
 

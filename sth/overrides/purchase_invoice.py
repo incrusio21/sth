@@ -47,6 +47,16 @@ from sth.legal.custom.pembayaran_retensi import (
 	validate_cancel_pi_termin,
 	validate_pembayaran_retensi,
 )
+from sth.legal.custom.potongan_uang_muka_dp import (
+	DP_MARKER,
+	gl_entries_potongan_dp,
+	hapus_baris_pajak_potongan,
+	isi_potongan_uang_muka,
+	party_potongan,
+	tambah_potongan_ke_advance,
+	validate_cancel_pinv_dp,
+	validate_potongan_uang_muka,
+)
 from sth.custom.purchase_receipt import apply_item_overreceipt_allowance
 from sth.buying_sth.custom.uang_muka_po import (
 	advance_uang_muka_po,
@@ -80,6 +90,9 @@ VAT_TOTAL_BASE_FIELDS = {
 # Penanda baris taxes potongan retensi (field Retensi %). Sama dengan
 # RETENSI_MARKER di public/js/purchase_invoice.js.
 RETENSI_MARKER = "__from_retensi__"
+# Ongkos Angkut, PPH 22, PBBKB, dan Cost dari PO/PR (build_ref_tax_rows di JS).
+# Ikut grand total, jadi harus didebit ke akun barisnya supaya jurnal balance.
+REF_TAX_MARKER = "__from_ref_tax__"
 
 
 class SthPurchaseInvoice(PurchaseInvoice):
@@ -195,6 +208,10 @@ class SthPurchaseInvoice(PurchaseInvoice):
 					self.cost_center = get_or_create_cost_center(row.kendaraan, self.company)
 
 		self.validate_perhitungan_kud()
+		# Sebelum super().validate(): total potongan harus final waktu bawaan
+		# menghitung total_advance, outstanding, dan jadwal pembayaran.
+		validate_potongan_uang_muka(self)
+		hapus_baris_pajak_potongan(self)
 		super().validate()
 		self.validate_term()
 		self.set_retensi_amount()
@@ -763,10 +780,28 @@ class SthPurchaseInvoice(PurchaseInvoice):
 		koreksi_advance_uang_muka_po(self)
 
 		self.total_advance = flt(
-			sum(flt(baris.allocated_amount) for baris in self.get("advances")),
+			sum(flt(baris.allocated_amount) for baris in self.get("advances"))
+			+ flt(self.get("total_potongan_uang_muka")),
 			self.precision("total_advance"),
 		)
 		self.set_grand_total_setelah_dp()
+
+	@frappe.whitelist()
+	def ambil_potongan_uang_muka(self):
+		"""Isi tabel potongan dari PINV DP Proposal yang lunas dan masih bersisa.
+
+		Total dihitung ulang supaya Grand Total Setelah DP di form sudah benar;
+		DPP PPN/PPh dihitung ulang form lewat recalculate_vat_details.
+		"""
+		isi_potongan_uang_muka(self)
+		hapus_baris_pajak_potongan(self)
+		self.calculate_taxes_and_totals()
+		self.set_grand_total_setelah_dp()
+
+	def calculate_taxes_and_totals(self):
+		"""Bawaan, lalu potongan PINV DP ditambahkan ke total_advance."""
+		super().calculate_taxes_and_totals()
+		tambah_potongan_ke_advance(self)
 
 	def update_against_document_in_jv(self):
 		"""Baris advance yang menunjuk Purchase Order tidak ikut direkonsiliasi.
@@ -856,6 +891,7 @@ class SthPurchaseInvoice(PurchaseInvoice):
 
 	def before_cancel(self):
 		validate_cancel_pi_termin(self)
+		validate_cancel_pinv_dp(self)
 		super().before_cancel()
 
 	def on_cancel(self):
@@ -938,8 +974,15 @@ class SthPurchaseInvoice(PurchaseInvoice):
 			self.set_transaction_currency_and_rate_in_gl_map(gl_entries)
 
 		elif self.invoice_type == "Leasing" or self.invoice_type == "Sewa":
-			self.make_item_gl_entries_leasing(gl_entries)
-			self.make_tax_gl_entries(gl_entries)
+			# Hutang Leasing dikredit sebesar grand total (sudah termasuk pajak), jadi
+			# pajak yang dijurnal sendiri harus dikurangkan dari sisi debit; dulu debit
+			# juga sebesar grand total sehingga jurnal selisih sebesar pajaknya.
+			tax_gl_entries = []
+			self.make_tax_gl_entries(tax_gl_entries)
+			pajak_dijurnal = sum(flt(g.get("debit")) - flt(g.get("credit")) for g in tax_gl_entries)
+
+			self.make_item_gl_entries_leasing(gl_entries, pajak_dijurnal)
+			gl_entries.extend(tax_gl_entries)
 			# self.make_charges_gl_entries(gl_entries)
 
 			gl_entries = merge_similar_entries(gl_entries)
@@ -976,6 +1019,11 @@ class SthPurchaseInvoice(PurchaseInvoice):
 		# langsung ke baris credit_to yang sudah ada, jadi barisnya memang sudah
 		# satu tanpa perlu menyentuh baris pembayaran dan write-off di sekitarnya.
 		if gl_entries_uang_muka(self, gl_entries):
+			self.set_transaction_currency_and_rate_in_gl_map(gl_entries)
+
+		# Potongan PINV DP sama polanya: ikut total_advance, jadi grand total
+		# tetap penuh dan baris hutangnya dipotong di sini.
+		if not self.get("pembayaran_retensi") and gl_entries_potongan_dp(self, gl_entries):
 			self.set_transaction_currency_and_rate_in_gl_map(gl_entries)
 
 		return gl_entries
@@ -1146,7 +1194,9 @@ class SthPurchaseInvoice(PurchaseInvoice):
 				or "__from_ppn__" in (tax.description or "")
 				or "__from_charges__" in (tax.description or "")
 				or "__from_pb__" in (tax.description or "")
+				or REF_TAX_MARKER in (tax.description or "")
 				or tax.description == RETENSI_MARKER
+				or tax.description == DP_MARKER
 			):
 				account_currency = get_account_currency(tax.account_head)
 
@@ -1168,6 +1218,9 @@ class SthPurchaseInvoice(PurchaseInvoice):
 				# supaya bisa ditagih/dibayar per supplier.
 				if tax.description == RETENSI_MARKER:
 					gl.update({"party_type": "Supplier", "party": self.supplier})
+				# Potongan uang muka DP mengkredit akun yang didebit PINV DP.
+				if tax.description == DP_MARKER:
+					gl.update(party_potongan(self, tax))
 
 				gl_entries.append(self.get_gl_dict(gl, account_currency, item=tax))
 			# accumulate valuation tax
@@ -1316,7 +1369,9 @@ class SthPurchaseInvoice(PurchaseInvoice):
 				or "__from_ppn__" in (tax.description or "")
 				or "__from_charges__" in (tax.description or "")
 				or "__from_pb__" in (tax.description or "")
-				or tax.description == RETENSI_MARKER):
+				or REF_TAX_MARKER in (tax.description or "")
+				or tax.description == RETENSI_MARKER
+				or tax.description == DP_MARKER):
 
 				total_charges_pp += flt(tax.tax_amount) * conversion_rate
 				total_charges_txn += flt(tax.tax_amount)
@@ -1357,10 +1412,11 @@ class SthPurchaseInvoice(PurchaseInvoice):
 			)
 		)
 
-	def make_item_gl_entries_leasing(self, gl_entries):
+	def make_item_gl_entries_leasing(self, gl_entries, pajak_dijurnal=0):
 		"""
-		GL Entries untuk Purchase Invoice dengan invoice_type == 'Leasing'.
-		Charges dikurangi dari base_amount; GL entry charges dibuat via make_charges_gl_entries.
+		GL Entries untuk Purchase Invoice dengan invoice_type == 'Leasing' / 'Sewa'.
+		D: AP in transit sebesar grand total dikurangi pajak yang dijurnal sendiri
+		(make_tax_gl_entries, nilainya debit - kredit), K: Hutang Leasing sebesar grand total.
 		"""
 		remarks = (
 			"Keterangan {2}. Accounting Entry for {0} {1}. "
@@ -1370,7 +1426,9 @@ class SthPurchaseInvoice(PurchaseInvoice):
 		# jadi nilainya harus mata uang perusahaan. base_grand_total adalah
 		# grand_total yang sudah dikali kurs; untuk invoice rupiah nilainya sama.
 		grand_total = flt(self.base_grand_total)
-		base_amount = flt(self.base_grand_total)
+		base_amount = flt(
+			flt(self.base_grand_total) - flt(pajak_dijurnal), self.precision("base_grand_total")
+		)
 
 		service = 1
 
