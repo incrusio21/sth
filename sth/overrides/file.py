@@ -153,6 +153,10 @@ class File(FrappeFile):
 		if self.flags.pop("berkas_ditimpa", False):
 			self.hapus_baris_lain_berkas_yang_sama()
 
+		from sth.custom.supplier_quotation import sinkron_url_penawaran
+
+		sinkron_url_penawaran(self)
+
 	def hapus_baris_lain_berkas_yang_sama(self):
 		"""Baris lama yang berkasnya baru ditimpa dihapus, di dokumen Legal mana pun.
 

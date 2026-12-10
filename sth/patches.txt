@@ -166,3 +166,8 @@ sth.patches.repost_jurnal_ppd
 # akun selain credit_to-nya (mis. 2111091 Pemasok untuk PINV BAPP 2111092
 # Kontraktor), lalu outstanding invoice dihitung ulang. Default-nya uji coba;
 # tulis dengan --kwargs "{'payment_entry': 'ACC-PAY-...', 'terapkan': 1}".
+# samakan_url_penawaran_supplier_quotation juga tidak didaftarkan: url file
+# penawaran SQ dari form supplier ditebak dari nama asli sehingga bisa tidak
+# punya baris File (Forbidden, juga untuk Administrator) atau menunjuk berkas
+# dokumen lain. Disamakan dengan baris File unggahan terakhir field
+# custom_file_upload. Default-nya uji coba; tulis dengan --kwargs "{'terapkan': 1}".

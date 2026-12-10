@@ -258,3 +258,39 @@ def samakan_cost_center_company(doc):
 @frappe.whitelist()
 def get_account_tax_rate(name,company,tipe="Masukan"):
     return frappe.db.get_value("Tax Rate Account",{"parent":name,"company": company,"tipe":tipe},["account"])
+
+
+def sinkron_url_penawaran(file_doc):
+    """File penawaran dari form supplier: tulis url aslinya ke Supplier Quotation.
+
+    create_sq mengisi custom_file_upload dan tabel upload_file_penawaran dengan url
+    tebakan `/private/files/<nama asli>` sebelum berkasnya diunggah. Unggahan bisa
+    tersimpan dengan nama lain (`nama (1).pdf` kalau nama itu sudah dipakai, `_`
+    untuk karakter seperti `%` atau `#`), sehingga url tebakan tidak punya baris
+    File dan dibuka sebagai Forbidden, bahkan oleh Administrator, atau malah
+    menunjuk berkas dokumen lain.
+    """
+    if (
+        file_doc.attached_to_doctype != "Supplier Quotation"
+        or file_doc.attached_to_field != "custom_file_upload"
+        or not file_doc.attached_to_name
+        or not file_doc.file_url
+    ):
+        return
+
+    url_lama = frappe.db.get_value("Supplier Quotation", file_doc.attached_to_name, "custom_file_upload")
+    if url_lama == file_doc.file_url:
+        return
+
+    frappe.db.set_value(
+        "Supplier Quotation", file_doc.attached_to_name, "custom_file_upload", file_doc.file_url,
+        update_modified=False,
+    )
+    if url_lama:
+        frappe.db.set_value(
+            "FIle Penawaran",
+            {"parent": file_doc.attached_to_name, "parenttype": "Supplier Quotation", "file_upload": url_lama},
+            "file_upload",
+            file_doc.file_url,
+            update_modified=False,
+        )
