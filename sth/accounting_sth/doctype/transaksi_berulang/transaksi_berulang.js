@@ -240,7 +240,11 @@ frappe.ui.form.on('Transaksi Berulang', {
         hitung_pembayaran_angsuran_perbulan(frm)
     },
     tanggal_efektif: function(frm){
+        hitung_jumlah_angsuran(frm)
         generate_leasing_schedule(frm)
+    },
+    tanggal_berakhir: function(frm){
+        hitung_jumlah_angsuran(frm)
     },
 
 });
@@ -265,6 +269,25 @@ function hitung_total_pembayaran_pertama(frm){
 function hitung_nilai_pelunasan(frm){
     frm.set_value("nilai_pelunasan", frm.doc.total - frm.doc.pembayaran_uang_muka)
     frm.refresh_fields()
+}
+
+// Jumlah angsuran = banyaknya tanggal angsuran yang jatuh sampai Tanggal Berakhir.
+// DP ada di Tanggal Efektif, angsuran ke-n di Tanggal Efektif + n bulan
+// (generate_leasing_schedule), jadi 01-12-2026 s/d 31-12-2027 = 12 angsuran.
+function hitung_jumlah_angsuran(frm){
+    if (!frm.doc.tanggal_efektif || !frm.doc.tanggal_berakhir) return;
+
+    if (frm.doc.tanggal_berakhir < frm.doc.tanggal_efektif) {
+        frappe.msgprint(__('Tanggal Berakhir tidak boleh lebih kecil dari Tanggal Efektif'));
+        frm.set_value('jumlah_angsuran', 0);
+        return;
+    }
+
+    let bulan = 0;
+    while (frappe.datetime.add_months(frm.doc.tanggal_efektif, bulan + 1).slice(0, 10) <= frm.doc.tanggal_berakhir) {
+        bulan++;
+    }
+    frm.set_value('jumlah_angsuran', bulan);
 }
 
 function hitung_pembayaran_angsuran_perbulan(frm){
