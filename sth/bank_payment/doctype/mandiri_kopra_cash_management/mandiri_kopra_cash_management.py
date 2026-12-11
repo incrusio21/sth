@@ -28,141 +28,193 @@ template_function = {
 
 class MandiriKopraCashManagement(Document):
 
-	def __init__(self, *args, **kwargs):
-		super().__init__(*args, **kwargs)
-		self._extension_name = ".txt"
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        self._extension_name = ".txt"
 
-	def autoname(self):
-		company_alias = frappe.get_cached_value("Mandiri Public Key", self.public_key, "mft_server")
-		path_alias = frappe.get_cached_value("Kopra File Path", self.path, "naming_path")
-		date_naming = format_date(self.posting_date, "ddmmyyyy")
+    def autoname(self):
+        company_alias = frappe.get_cached_value("Mandiri Public Key", self.public_key, "mft_server")
+        path_alias = frappe.get_cached_value("Kopra File Path", self.path, "naming_path")
+        date_naming = format_date(self.posting_date, "ddmmyyyy")
 
-		self.naming_series = f"{company_alias}{path_alias}{date_naming}.######"
-		
-		parts = self.naming_series.split(".")
-		self.name = parse_naming_series(parts)
+        self.naming_series = f"{company_alias}{path_alias}{date_naming}.######"
+        
+        parts = self.naming_series.split(".")
+        self.name = parse_naming_series(parts)
 
-	# def before_submit(self):
-	# 	for d in self.items:
-	# 		generate_duplicate_key(d, "duplicate_key", [self.voucher_type, self.voucher_no])
+    # def before_submit(self):
+    # 	for d in self.items:
+    # 		generate_duplicate_key(d, "duplicate_key", [self.voucher_type, self.voucher_no])
 
-	def on_submit(self):
-		self.update_payment_entry_status()
-		self.upload_mft_file()
+    def on_submit(self):
+        self.update_payment_entry_status()
+        self.upload_mft_file()
 
-	def validate(self):
-		if self.is_new():
-			self.raw_response = None
-			self.payment_status = "In Progress"
+    def validate(self):
+        if self.is_new():
+            self.raw_response = None
+            self.payment_status = "In Progress"
 
-		if self.path not in template_function:
-			frappe.msgprint(f"Path {self.path} belum ada templatenya")
+        if self.path not in template_function:
+            frappe.msgprint(f"Path {self.path} belum ada templatenya")
 
-		if self.path == "MCM_BatchUpload":
-			debit_accounts = {d.debit_account for d in self.detail if d.debit_account}
+        if self.path == "MCM_BatchUpload":
+            debit_accounts = {d.debit_account for d in self.detail if d.debit_account}
 
-			if len(debit_accounts) > 1:
-				frappe.msgprint("Batch Upload (Consolidated) hanya boleh 1 debit account")
+            if len(debit_accounts) > 1:
+                frappe.msgprint("Batch Upload (Consolidated) hanya boleh 1 debit account")
 
-		# content = self.create_content()
-		# self.raw_content = content
+        # content = self.create_content()
+        # self.raw_content = content
 
-	# def before_cancel(self):
-	# 	for d in self.items:
-	# 		generate_duplicate_key(d, "duplicate_key", cancel=1)
+    # def before_cancel(self):
+    # 	for d in self.items:
+    # 		generate_duplicate_key(d, "duplicate_key", cancel=1)
 
-	def on_cancel(self):
-		self.update_payment_entry_status()
+    def on_cancel(self):
+        self.update_payment_entry_status()
 
-	def update_payment_entry_status(self):
-		pass
+    def update_payment_entry_status(self):
+        pass
 
-	def upload_mft_file(self):
-		# 1. Buat konten TXT di memori
-		content = self.create_content()
-		print("CONTENT RAW:", content[:100])
-		# self.raw_content = content
+    # def upload_mft_file(self):
+    # 	# 1. Buat konten TXT di memori
+    # 	content = self.create_content()
+    # 	print("CONTENT RAW:", content[:100])
+    # 	# self.raw_content = content
 
-		mpk = frappe.get_value("Mandiri Public Key", self.public_key, ["recipient_email", "public_key"], as_dict=1)
+    # 	mpk = frappe.get_value("Mandiri Public Key", self.public_key, ["recipient_email", "public_key"], as_dict=1)
 
-		if mpk.public_key:
-			# 2. Enkripsi ke PGP di memori
-			content = self.encrypt_in_memory(content, mpk.public_key, mpk.recipient_email)
-			print("TYPE:", type(content))
-			print("AFTER ENCRYPT SAMPLE:", content[:100]) 
-			self.raw_content = content
-			self._extension_name = ".pgp"
-		
-		self.upload_to_sftp(content)
+    # 	if mpk.public_key:
+    # 		# 2. Enkripsi ke PGP di memori
+    # 		content = self.encrypt_in_memory(content, mpk.public_key, mpk.recipient_email)
+    # 		print("TYPE:", type(content))
+    # 		print("AFTER ENCRYPT SAMPLE:", content[:100]) 
+    # 		self.raw_content = content
+    # 		self._extension_name = ".pgp"
+        
+    # 	self.upload_to_sftp(content)
 
-	def create_content(self):
 
-		if self.test_request:
-			return self.test_request
-		
-		if not template_function.get(self.path):
-			frappe.msgprint(f"{self.path} doesn't have Template")
-		
-		return template_function[self.path](self)
+    def upload_mft_file(self):
+        content = self.create_content()
 
-	def encrypt_in_memory(self, content, public_key, recipient_email):
-		gpg = gnupg.GPG()
-		gpg.encoding = "utf-8"
+        meta = frappe.get_meta(self.doctype)
 
-		
-		gpg.import_keys(public_key)
-		
-		# ✅ gpg.encrypt() langsung menerima string — tidak perlu io.BytesIO
-		encrypted = gpg.encrypt(
-			content,
-			recipients=[recipient_email],
-			always_trust=True,  # percaya key tanpa konfirmasi manual
-			armor=True,         # output format ASCII .pgp
-		)
+        # Cek field no_encrypt
+        has_no_encrypt = meta.has_field("no_encrypt")
 
-		if not encrypted.ok:
-			frappe.msgprint(f"Status : {encrypted.status} Stderr : {encrypted.stderr}")
+        no_encrypt = False
+        if has_no_encrypt:
+            no_encrypt = frappe.utils.cint(self.get("no_encrypt")) == 1
 
-		return encrypted.data  # bytes hasil enkripsi
-	
-	# def upload_to_sftp(self, data) -> None:
-	# 	ssh = ssh_connect(self.mft_server)
-		
-	# 	if not ssh:
-	# 		frappe.throw(f"Gagal konek ke MFT server: {self.mft_server}")
-		
-	# 	path = f"Upload/Users/{self.path}"
-	# 	try:
-	# 		with ssh.open_sftp() as sftp:
-	# 			try:
-	# 				sftp.stat(path)
-	# 			except FileNotFoundError:
-	# 				frappe.throw(f"Folder {path} Not Found")
+        # Ambil Public Key
+        mpk = frappe.get_value(
+            "Mandiri Public Key",
+            self.public_key,
+            ["recipient_email", "public_key"],
+            as_dict=1
+        )
 
-	# 			remote_path = f"{path}/{self.name}{self._extension_name}"
-	# 			with sftp.open(remote_path, 'wb') as remote_file:
-	# 				remote_file.set_pipelined(True)
-	# 				remote_file.write(data)
-	# 	finally:
-	# 		ssh.close()  # ✅ selalu dieksekusi meski frappe.throw() dipanggil
+        # Enkripsi jika no_encrypt tidak dicentang
+        if not no_encrypt and mpk and mpk.public_key:
+            content = self.encrypt_in_memory(
+                content,
+                mpk.public_key,
+                mpk.recipient_email
+            )
 
-	def upload_to_sftp(self, data) -> None:
-		ssh = ssh_connect(self.mft_server)
+            self.raw_content = content
+            self._extension_name = ".pgp"
 
-		if not ssh:
-			frappe.msgprint(f"Gagal konek ke MFT server: {self.mft_server}")
+        else:
+            # Cek field extension_name
+            has_extension_name = meta.has_field("extension_name")
 
-		path = f"Upload/Users/{self.path}"
-		remote_path = f"{path}/{self.name}{self._extension_name}"
+            extension = None
+            if has_extension_name:
+                extension = (self.get("extension_name") or "").strip()
 
-		try:
-			with ssh.open_sftp() as sftp:
-				f = sftp.open(remote_path, 'wb')
-				f.write(data)
-				f.flush()
-				f.close()
-		finally:
-			ssh.close()
+            # Default TXT jika kosong
+            extension = extension or "txt"
+
+            # Pastikan format ekstensi
+            extension = extension.lstrip(".")
+
+            self.raw_content = content
+            self._extension_name = f".{extension}"
+
+        self.upload_to_sftp(content)
+
+
+    def create_content(self):
+
+        if self.test_request:
+            return self.test_request
+        
+        if not template_function.get(self.path):
+            frappe.msgprint(f"{self.path} doesn't have Template")
+        
+        return template_function[self.path](self)
+
+    def encrypt_in_memory(self, content, public_key, recipient_email):
+        gpg = gnupg.GPG()
+        gpg.encoding = "utf-8"
+
+        
+        gpg.import_keys(public_key)
+        
+        # ✅ gpg.encrypt() langsung menerima string — tidak perlu io.BytesIO
+        encrypted = gpg.encrypt(
+            content,
+            recipients=[recipient_email],
+            always_trust=True,  # percaya key tanpa konfirmasi manual
+            armor=True,         # output format ASCII .pgp
+        )
+
+        if not encrypted.ok:
+            frappe.msgprint(f"Status : {encrypted.status} Stderr : {encrypted.stderr}")
+
+        return encrypted.data  # bytes hasil enkripsi
+
+    # def upload_to_sftp(self, data) -> None:
+    # 	ssh = ssh_connect(self.mft_server)
+        
+    # 	if not ssh:
+    # 		frappe.throw(f"Gagal konek ke MFT server: {self.mft_server}")
+        
+    # 	path = f"Upload/Users/{self.path}"
+    # 	try:
+    # 		with ssh.open_sftp() as sftp:
+    # 			try:
+    # 				sftp.stat(path)
+    # 			except FileNotFoundError:
+    # 				frappe.throw(f"Folder {path} Not Found")
+
+    # 			remote_path = f"{path}/{self.name}{self._extension_name}"
+    # 			with sftp.open(remote_path, 'wb') as remote_file:
+    # 				remote_file.set_pipelined(True)
+    # 				remote_file.write(data)
+    # 	finally:
+    # 		ssh.close()  # ✅ selalu dieksekusi meski frappe.throw() dipanggil
+
+    def upload_to_sftp(self, data) -> None:
+        ssh = ssh_connect(self.mft_server)
+
+        if not ssh:
+            frappe.msgprint(f"Gagal konek ke MFT server: {self.mft_server}")
+
+        path = f"Upload/Users/{self.path}"
+        remote_path = f"{path}/{self.name}{self._extension_name}"
+
+        try:
+            with ssh.open_sftp() as sftp:
+                f = sftp.open(remote_path, 'wb')
+                f.write(data)
+                f.flush()
+                f.close()
+        finally:
+            ssh.close()
 
 # def ssh_connect(sftp_server):
 # 	ssh = paramiko.SSHClient()

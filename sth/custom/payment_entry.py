@@ -1875,32 +1875,32 @@ def sync_no_rekening_tujuan_2(doc, method=None):
 	doc.unit_tujuan_2 = doc.unit_tujuan
 
 
+
 def validate_nama_rekening(doc, method):
 
-    if doc.beneficary_account and not doc.nama_pemilik_rekening:
-        nama = frappe.db.get_value(
-            "Bank Account",
-            {"bank_account_no": doc.beneficary_account},
-            "account_name"
-        )
+	if doc.beneficary_account and not doc.nama_pemilik_rekening:
+		nama = frappe.db.get_value(
+			"Bank Account",
+			{"bank_account_no": doc.beneficary_account},
+			"account_name"
+		)
 
-        if nama:
-            doc.nama_pemilik_rekening = nama
+		if nama:
+			doc.nama_pemilik_rekening = nama
 
-    # nama_rekening_asal belum dibuat sebagai field; lewati sampai ada
-    if (
-        doc.meta.has_field("nama_rekening_asal")
-        and doc.no_rekening_asal
-        and not doc.get("nama_rekening_asal")
-    ):
-        nama = frappe.db.get_value(
-            "Bank Account",
-            {"bank_account_no": doc.no_rekening_asal},
-            "account_name"
-        )
+	if (
+		doc.meta.has_field("nama_rekening_asal")
+		and doc.no_rekening_asal
+		and not doc.get("nama_rekening_asal")
+	):
+		nama = frappe.db.get_value(
+			"Bank Account",
+			{"bank_account_no": doc.no_rekening_asal},
+			"account_name"
+		)
 
-        if nama:
-            doc.nama_rekening_asal = nama
+		if nama:
+			doc.nama_rekening_asal = nama
 
-    doc.nama_pemilik_rekening_2 = doc.nama_pemilik_rekening
-    doc.beneficary_account_2 = doc.beneficary_account
+	doc.nama_pemilik_rekening_2 = doc.nama_pemilik_rekening
+	doc.no_rekening_tujuan_2 = doc.beneficary_account

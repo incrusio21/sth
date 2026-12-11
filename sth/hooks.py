@@ -444,8 +444,8 @@ doc_events = {
 			"sth.custom.payment_entry.set_note_from_purchase_invoice",
 			"sth.custom.payment_entry.sync_note_nama_barang",
 			"sth.custom.payment_entry.set_reference_no",
-			"sth.custom.payment_entry.validate_ganti_rugi_lahan_term_order"
-            # "sth.custom.payment_entry.validate_nama_rekening"
+			"sth.custom.payment_entry.validate_ganti_rugi_lahan_term_order",
+            "sth.custom.payment_entry.validate_nama_rekening"
 		],
 		"on_submit": [
 			"sth.custom.payment_entry.update_check_book", 

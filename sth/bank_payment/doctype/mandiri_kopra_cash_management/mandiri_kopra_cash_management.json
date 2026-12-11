@@ -16,6 +16,8 @@
   "mft_server",
   "payment_status",
   "test_request",
+  "no_encrypt",
+  "extension_name",
   "section_break_ksio",
   "detail",
   "bill_detail",
@@ -143,13 +145,24 @@
    "fieldname": "test_request",
    "fieldtype": "Text",
    "label": "test request"
+  },
+  {
+   "default": "0",
+   "fieldname": "no_encrypt",
+   "fieldtype": "Check",
+   "label": "No Encrypt"
+  },
+  {
+   "fieldname": "extension_name",
+   "fieldtype": "Data",
+   "label": "extension_name"
   }
  ],
  "grid_page_length": 50,
  "index_web_pages_for_search": 1,
  "is_submittable": 1,
  "links": [],
- "modified": "2026-05-29 12:24:08.101130",
+ "modified": "2026-12-11 10:56:16.033466",
  "modified_by": "Administrator",
  "module": "Bank Payment",
  "name": "Mandiri Kopra Cash Management",
@@ -166,6 +179,7 @@
    "report": 1,
    "role": "System Manager",
    "share": 1,
+   "submit": 1,
    "write": 1
   }
  ],
