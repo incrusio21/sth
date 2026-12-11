@@ -29,13 +29,15 @@ class TransaksiBerulang(Document):
 		    D: Hutang PINV (leasing_jurnal_debit)   sebesar TOTAL (melunasi PINV)
 		    D: Biaya Bunga Leasing                  sebesar Nilai Bunga
 		    D: Biaya Asuransi                       sebesar Asuransi Kredit
-		    K: Hutang Leasing (leasing_jurnal_kredit) sebesar jumlah ketiganya
-
-		    D: Biaya Admin   K: Jurnal Kredit (bank)   sebesar Biaya Admin + Admin Polis
+		    D: Biaya Admin                          sebesar Biaya Admin + Admin Polis
+		    K: Hutang Leasing (leasing_jurnal_kredit) sebesar jumlah keempatnya
 
 		Hutang Leasing lalu dilunasi Payment Entry jadwal angsuran, termasuk
-		baris DP (tenor 0), yang jumlahnya TOTAL + bunga + asuransi. Karena itu
-		uang muka tidak dijurnal terpisah di sini.
+		baris Tenor 0 sebesar Total Pembayaran Pertama (uang muka, angsuran
+		pertama, biaya admin, admin polis), yang jumlahnya TOTAL + bunga +
+		asuransi + biaya admin. Karena itu uang muka dan biaya admin tidak
+		dikredit ke bank di sini; dulu biaya admin dikredit ke bank, padahal
+		ikut dibayar lagi di baris Tenor 0.
 
 		Dulu PPN Masukan didebit lagi (padahal sudah didebit PINV leasing) dan
 		ikut ke Hutang Leasing, sedangkan bunga, asuransi, angsuran pertama, dan
@@ -57,7 +59,6 @@ class TransaksiBerulang(Document):
 			"biaya_bunga_leasing_debit": (bunga, "Biaya Bunga Leasing"),
 			"biaya_asuransi_account": (asuransi, "Biaya Asuransi Account"),
 			"biaya_admin_account": (biaya_admin, "Biaya Admin Account"),
-			"jurnal_kredit": (biaya_admin, "Jurnal Kredit (COA)"),
 		}
 		kosong = [label for field, (nilai, label) in wajib.items() if nilai and not doc.get(field)]
 		if kosong:
@@ -88,9 +89,8 @@ class TransaksiBerulang(Document):
 			),
 			baris(doc.biaya_bunga_leasing_debit, debit=bunga, cost_center=cost_center),
 			baris(doc.biaya_asuransi_account, debit=asuransi, cost_center=cost_center),
-			baris(doc.leasing_jurnal_kredit, credit=flt(total + bunga + asuransi, 2)),
 			baris(doc.biaya_admin_account, debit=biaya_admin, cost_center=cost_center),
-			baris(doc.jurnal_kredit, credit=biaya_admin),
+			baris(doc.leasing_jurnal_kredit, credit=flt(total + bunga + asuransi + biaya_admin, 2)),
 		]
 
 		# Baris bernilai nol dilewati: GL Entry tanpa debit dan kredit ditolak.

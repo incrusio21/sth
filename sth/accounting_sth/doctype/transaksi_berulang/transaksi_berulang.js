@@ -262,13 +262,21 @@ frappe.ui.form.on("Transaksi Berulang Leasing Table", {
 
 
 function hitung_total_pembayaran_pertama(frm){
-    frm.set_value("total_pembayaran_pertama", frm.doc.pembayaran_uang_muka + frm.doc.pembayaran_angsuran_pertama + frm.doc.biaya_admin + frm.doc.admin_polis)
+    frm.set_value("total_pembayaran_pertama", flt(frm.doc.pembayaran_uang_muka) + flt(frm.doc.pembayaran_angsuran_pertama) + flt(frm.doc.biaya_admin) + flt(frm.doc.admin_polis))
     frm.refresh_fields()
 }
 
+// Uang muka dan angsuran pertama dibayar di baris Tenor 0, jadi tidak ikut dicicil.
 function hitung_nilai_pelunasan(frm){
-    frm.set_value("nilai_pelunasan", frm.doc.total - frm.doc.pembayaran_uang_muka)
+    frm.set_value("nilai_pelunasan", flt(frm.doc.total) - flt(frm.doc.pembayaran_uang_muka) - flt(frm.doc.pembayaran_angsuran_pertama))
     frm.refresh_fields()
+}
+
+// Hutang Leasing yang dilunasi jadwal: TOTAL + bunga + asuransi + biaya admin
+// (jurnal submit mengkredit keempatnya ke Hutang Leasing).
+function saldo_awal_leasing(frm){
+    return flt(frm.doc.total) + flt(frm.doc.nilai_bunga) + flt(frm.doc.asuransi_kredit)
+         + flt(frm.doc.biaya_admin) + flt(frm.doc.admin_polis);
 }
 
 // Jumlah angsuran = banyaknya tanggal angsuran yang jatuh sampai Tanggal Berakhir.
@@ -644,18 +652,18 @@ function generate_leasing_schedule(frm) {
 
     const jumlah   = parseInt(frm.doc.jumlah_angsuran);
     const angsuran = flt(frm.doc.pembayaran_angsuran_perbulan);
-    const dp       = flt(frm.doc.pembayaran_uang_muka);
-    let   saldo    = flt(frm.doc.total) + flt(frm.doc.nilai_bunga) + flt(frm.doc.asuransi_kredit);
+    const pertama  = flt(frm.doc.total_pembayaran_pertama);
+    let   saldo    = saldo_awal_leasing(frm);
 
-    // Baris pertama: Down Payment
-    saldo -= dp;
+    // Baris pertama: Total Pembayaran Pertama (DP + angsuran pertama + biaya admin + admin polis)
+    saldo -= pertama;
     frm.add_child("transaksi_berulang_leasing_table", {
         tanggal_angsuran    : frm.doc.tanggal_efektif,
         no_transfer         : "Transfer",
         tenor               : 0,
-        angsuran            : dp,
+        angsuran            : pertama,
         bunga               : 0,
-        pembayaran_pokok    : dp,
+        pembayaran_pokok    : pertama,
         denda_keterlambatan : 0,
         saldo               : saldo,
         status_dibayar      : "Belum Dibayar"
@@ -691,10 +699,10 @@ function recalculate_saldo_from(frm, from_idx) {
     // Saldo acuan baris sebelum from_idx
     let prev_saldo;
     if (from_idx === 1) {
-        prev_saldo = flt(frm.doc.total_kredit);
+        prev_saldo = saldo_awal_leasing(frm);
     } else {
         const prev = rows.find(r => r.idx === from_idx - 1);
-        prev_saldo = flt(prev ? prev.saldo : frm.doc.total_kredit);
+        prev_saldo = prev ? flt(prev.saldo) : saldo_awal_leasing(frm);
     }
 
     // Update baris dari from_idx ke bawah
