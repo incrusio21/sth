@@ -750,6 +750,12 @@ function filter_reference_name(doc, reference_doctype) {
 		filters.push([reference_doctype, "company", "=", doc.company]);
 	}
 
+	// Invoice yang sudah lunas tidak perlu dipilih lagi. Pakai != 0, bukan > 0,
+	// supaya invoice retur (outstanding minus) tetap muncul.
+	if (["Purchase Invoice", "Sales Invoice"].includes(reference_doctype)) {
+		filters.push([reference_doctype, "outstanding_amount", "!=", 0]);
+	}
+
 	if (!doc.party_type || !doc.party) {
 		return filters;
 	}
