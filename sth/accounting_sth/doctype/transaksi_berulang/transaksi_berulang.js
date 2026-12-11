@@ -245,6 +245,7 @@ frappe.ui.form.on('Transaksi Berulang', {
     },
     tanggal_berakhir: function(frm){
         hitung_jumlah_angsuran(frm)
+        generate_leasing_schedule(frm)
     },
 
 });
@@ -677,9 +678,12 @@ function generate_leasing_schedule(frm) {
         status_dibayar      : "Belum Dibayar"
     });
 
-    // Baris angsuran bulanan
+    // Baris angsuran bulanan; baris terakhir jatuh di Tanggal Berakhir.
     for (let i = 0; i < jumlah; i++) {
-        const tgl              = frappe.datetime.add_months(frm.doc.tanggal_efektif, i + 1);
+        const terakhir         = i === jumlah - 1 && frm.doc.tanggal_berakhir;
+        const tgl              = terakhir
+                               ? frm.doc.tanggal_berakhir
+                               : frappe.datetime.add_months(frm.doc.tanggal_efektif, i + 1);
         const bunga            = 0;
         const pembayaran_pokok = angsuran + bunga;
         saldo                 -= pembayaran_pokok;
