@@ -279,9 +279,11 @@ function saldo_awal_leasing(frm){
          + flt(frm.doc.biaya_admin) + flt(frm.doc.admin_polis);
 }
 
-// Jumlah angsuran dihitung dari Tanggal Efektif sampai Tanggal Berakhir, dan sudah
-// termasuk baris Tenor 0 (Total Pembayaran Pertama, berisi angsuran pertama):
-// jumlah 12 = Tenor 0 + 11 angsuran bulanan (generate_leasing_schedule).
+// Jumlah angsuran = selisih bulan kalender Tanggal Efektif ke Tanggal Berakhir;
+// tanggal (hari) diabaikan. Sudah termasuk baris Tenor 0 (Total Pembayaran
+// Pertama, berisi angsuran pertama), jadi jumlah 12 = Tenor 0 + 11 angsuran
+// bulanan (generate_leasing_schedule). Contoh: 11-12-2025 s/d 01-12-2026 = 12,
+// 01-12-2026 s/d 01-12-2027 = 12.
 function hitung_jumlah_angsuran(frm){
     if (!frm.doc.tanggal_efektif || !frm.doc.tanggal_berakhir) return;
 
@@ -291,11 +293,9 @@ function hitung_jumlah_angsuran(frm){
         return;
     }
 
-    let bulan = 0;
-    while (frappe.datetime.add_months(frm.doc.tanggal_efektif, bulan + 1).slice(0, 10) <= frm.doc.tanggal_berakhir) {
-        bulan++;
-    }
-    frm.set_value('jumlah_angsuran', bulan);
+    const [th_awal, bln_awal] = frm.doc.tanggal_efektif.split('-').map(cint);
+    const [th_akhir, bln_akhir] = frm.doc.tanggal_berakhir.split('-').map(cint);
+    frm.set_value('jumlah_angsuran', (th_akhir - th_awal) * 12 + (bln_akhir - bln_awal));
 }
 
 function hitung_pembayaran_angsuran_perbulan(frm){
