@@ -279,9 +279,9 @@ function saldo_awal_leasing(frm){
          + flt(frm.doc.biaya_admin) + flt(frm.doc.admin_polis);
 }
 
-// Jumlah angsuran = banyaknya tanggal angsuran yang jatuh sampai Tanggal Berakhir.
-// DP ada di Tanggal Efektif, angsuran ke-n di Tanggal Efektif + n bulan
-// (generate_leasing_schedule), jadi 01-12-2026 s/d 31-12-2027 = 12 angsuran.
+// Jumlah angsuran dihitung dari Tanggal Efektif sampai Tanggal Berakhir, dan sudah
+// termasuk baris Tenor 0 (Total Pembayaran Pertama, berisi angsuran pertama):
+// jumlah 12 = Tenor 0 + 11 angsuran bulanan (generate_leasing_schedule).
 function hitung_jumlah_angsuran(frm){
     if (!frm.doc.tanggal_efektif || !frm.doc.tanggal_berakhir) return;
 
@@ -304,7 +304,9 @@ function hitung_pembayaran_angsuran_perbulan(frm){
                        + flt(frm.doc.nilai_bunga);
 
     frm.doc.total_kredit                 = total_kredit;
-    frm.doc.pembayaran_angsuran_perbulan = total_kredit / parseInt(frm.doc.jumlah_angsuran || 1);
+    // Angsuran pertama sudah dibayar di Tenor 0 (nilai_pelunasan sudah dikurangi),
+    // jadi sisa kredit dibagi ke angsuran bulanan sisanya.
+    frm.doc.pembayaran_angsuran_perbulan = total_kredit / jumlah_angsuran_bulanan(frm);
     frm.refresh_fields(["total_kredit", "pembayaran_angsuran_perbulan"]);
 
     generate_leasing_schedule(frm);
@@ -646,11 +648,17 @@ function reset_and_notify(frm, invoice, message) {
 }
 
 // ─── Helper ──────────────────────────────────────────────────
+// Banyaknya baris angsuran bulanan sesudah Tenor 0: jumlah angsuran dikurangi
+// angsuran pertama yang ikut dibayar di Tenor 0.
+function jumlah_angsuran_bulanan(frm) {
+    return Math.max(cint(frm.doc.jumlah_angsuran) - 1, 1);
+}
+
 function generate_leasing_schedule(frm) {
     if (!frm.doc.tanggal_efektif || !frm.doc.jumlah_angsuran || !frm.doc.pembayaran_angsuran_perbulan) return;
     frm.clear_table("transaksi_berulang_leasing_table");
 
-    const jumlah   = parseInt(frm.doc.jumlah_angsuran);
+    const jumlah   = jumlah_angsuran_bulanan(frm);
     const angsuran = flt(frm.doc.pembayaran_angsuran_perbulan);
     const pertama  = flt(frm.doc.total_pembayaran_pertama);
     let   saldo    = saldo_awal_leasing(frm);
