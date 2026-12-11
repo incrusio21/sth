@@ -10,7 +10,7 @@
  "idx": 10,
  "is_standard": "Yes",
  "letterhead": null,
- "modified": "2026-10-05 17:17:55.336641",
+ "modified": "2026-12-11 14:38:45.150500",
  "modified_by": "Administrator",
  "module": "Accounting STH",
  "name": "General Ledger",
@@ -37,6 +37,15 @@
   },
   {
    "role": "ACCT STAFF"
+  },
+  {
+   "role": "FINANCE MANAGER"
+  },
+  {
+   "role": "FINANCE SPV/AST FINANCE MANAGER"
+  },
+  {
+   "role": "FINANCE STAFF"
   }
  ],
  "timeout": 0
