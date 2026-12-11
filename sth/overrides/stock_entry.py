@@ -30,6 +30,16 @@ class StockEntry(StockEntry):
         ret["cost_center"] = get_default_cost_center(
             args, default, item_group_defaults, brand_defaults, self.company
         )
+
+        # Fallback ERPNext yang tertimpa di atas: tanpa akun di Item/Item Group
+        # (dan selalu untuk Manufacture) pakai Stock Adjustment Account company,
+        # cost center kosong pakai cost center default company.
+        if self.purpose == "Manufacture" or not ret.get("expense_account"):
+            ret["expense_account"] = frappe.get_cached_value(
+                "Company", self.company, "stock_adjustment_account"
+            )
+        if not ret.get("cost_center"):
+            ret["cost_center"] = frappe.get_cached_value("Company", self.company, "cost_center")
         return ret
 
     def calculate_rate_and_amount(self, reset_outgoing_rate=True, raise_error_if_no_rate=True):
