@@ -678,12 +678,12 @@ function generate_leasing_schedule(frm) {
         status_dibayar      : "Belum Dibayar"
     });
 
-    // Baris angsuran bulanan; baris terakhir jatuh di Tanggal Berakhir.
+    // Baris angsuran bulanan di Tanggal Efektif + n bulan; kalau tanggal itu
+    // melewati Tanggal Berakhir, pakai Tanggal Berakhir.
     for (let i = 0; i < jumlah; i++) {
-        const terakhir         = i === jumlah - 1 && frm.doc.tanggal_berakhir;
-        const tgl              = terakhir
-                               ? frm.doc.tanggal_berakhir
-                               : frappe.datetime.add_months(frm.doc.tanggal_efektif, i + 1);
+        const tgl_pola         = frappe.datetime.add_months(frm.doc.tanggal_efektif, i + 1).slice(0, 10);
+        const berakhir         = frm.doc.tanggal_berakhir;
+        const tgl              = berakhir && tgl_pola > berakhir ? berakhir : tgl_pola;
         const bunga            = 0;
         const pembayaran_pokok = angsuran + bunga;
         saldo                 -= pembayaran_pokok;
