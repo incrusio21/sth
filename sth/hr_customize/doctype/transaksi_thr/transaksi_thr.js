@@ -61,18 +61,14 @@ frappe.ui.form.on("Transaksi THR", {
       };
     });
   },
+  // Payment Entry baru mengisi rinciannya sendiri dari No Transaksi THR
+  // (sth.hr_customize.pembayaran_thr).
   make_payment_entry(frm) {
-    let method = "sth.hr_customize.doctype.transaksi_thr.transaksi_thr.get_payment_entry";
-    return frappe.call({
-      method: method,
-      args: {
-        dt: frm.doc.doctype,
-        dn: frm.doc.name,
-      },
-      callback: function (r) {
-        var doclist = frappe.model.sync(r.message);
-        frappe.set_route("Form", doclist[0].doctype, doclist[0].name);
-      },
+    frappe.new_doc("Payment Entry", {
+      payment_type: "Internal Transfer",
+      company: frm.doc.company,
+      tipe_transfer: "Transaksi THR",
+      no_transaksi_thr: frm.doc.name,
     });
   },
   async unit(frm) {

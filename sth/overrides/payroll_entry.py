@@ -807,10 +807,17 @@ def rekening_unit_payroll(payroll_entry):
 	get_no_rekening untuk beneficary_account dan beneficary_bank Payment Entry.
 	"""
 	data = frappe.db.get_value("Payroll Entry", payroll_entry, ["company", "unit"], as_dict=True)
-	if not data or not unit_pembayar_payroll(data.company, data.unit):
+	if not data:
 		return None
 
-	bank_account = frappe.db.get_value("Unit", data.unit, "default_bank_account")
+	return rekening_unit_dibayar(data.company, data.unit)
+
+def rekening_unit_dibayar(company, unit):
+	"""Bank Account default unit, kalau yang membayarnya unit lain. Dipakai gaji dan THR."""
+	if not unit_pembayar_payroll(company, unit):
+		return None
+
+	bank_account = frappe.db.get_value("Unit", unit, "default_bank_account")
 	if not bank_account:
 		return None
 

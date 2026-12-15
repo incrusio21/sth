@@ -74,15 +74,20 @@ def generate_kriteria_upload_payment(doc, method=None):
 	if doc.is_new():
 		return
 	
-	if not doc.references:
+	dokumen = [(ref.reference_doctype, ref.reference_name) for ref in doc.references or []]
+
+	# Pembayaran THR Internal Transfer tidak memakai references
+	if doc.get("tipe_transfer") == "Transaksi THR" and doc.get("no_transaksi_thr"):
+		dokumen.append(("Transaksi THR", doc.no_transaksi_thr))
+
+	if not dokumen:
 		return
 
 	all_rows = []
 	seen = set()
 
-	for ref in doc.references:
-		print(ref.reference_doctype)
-		rows = get_kriteria_rows_for_reference(ref.reference_doctype, ref.reference_name)
+	for reference_doctype, reference_name in dokumen:
+		rows = get_kriteria_rows_for_reference(reference_doctype, reference_name)
 		for row in rows:
 			# Unique key: kombinasi document_type + document_no + rincian_dokumen_finance + file
 			key = (

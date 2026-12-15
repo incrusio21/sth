@@ -28,6 +28,7 @@ from sth.hr_customize.pembayaran_payroll import (
 	TIPE_BPJS,
 	TOLERANSI,
 	kunci,
+	pasang_total_rincian,
 )
 
 TIPE_TRANSFER = "Daftar BPJS"
@@ -323,16 +324,4 @@ def validate_pembayaran_daftar_bpjs(pe):
 				frappe.format(t.sisa, {"fieldtype": "Currency"}),
 			))
 
-	# Sama dengan pembayaran Payroll Entry: bank cuma mengkredit jumlah rincian,
-	# baris deduction (termasuk selisih kurs yang lahir dari JS ERPNext) tidak dipakai.
-	pe.set("deductions", [d for d in pe.get("deductions") or [] if not d.is_exchange_gain_loss])
-	if pe.deductions:
-		frappe.throw(_("Deduction tidak dipakai untuk pembayaran Daftar BPJS; hapus barisnya dulu"))
-
-	total = flt(sum(flt(d.amount) for d in rows), pe.precision("paid_amount"))
-	pe.difference_amount = 0
-	pe.unallocated_amount = 0
-	pe.paid_to = rows[0].account
-	pe.paid_amount = pe.received_amount = total
-	pe.base_paid_amount = flt(total * flt(pe.source_exchange_rate or 1), pe.precision("base_paid_amount"))
-	pe.base_received_amount = flt(total * flt(pe.target_exchange_rate or 1), pe.precision("base_received_amount"))
+	pasang_total_rincian(pe, _("Daftar BPJS"))
