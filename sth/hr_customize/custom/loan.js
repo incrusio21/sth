@@ -130,11 +130,9 @@ async function fetchAccountAndSalaryAccount(frm) {
 		rows.find(row => frm.doc.golongan && row.golongan === frm.doc.golongan) ||
 		rows.find(row => !row.golongan);
 
-	console.log("match", match);
-
-	await frm.set_value("subsidy_component", komponen ? komponen.subsidy_component : null);
-	await frm.set_value("against_subsidy_component", komponen ? komponen.against_subsidy_component : null);
-	await frm.set_value("monthly_subsidy_component", komponen ? komponen.monthly_subsidy_component : null);
+	await frm.set_value("subsidy_component", match ? match.subsidy_component : null);
+	await frm.set_value("against_subsidy_component", match ? match.against_subsidy_component : null);
+	await frm.set_value("monthly_subsidy_component", match ? match.monthly_subsidy_component : null);
 
 	if (!match) {
 		frappe.msgprint(__("Loan Salary Component untuk Unit {0} belum diatur.", [frm.doc.unit]));
