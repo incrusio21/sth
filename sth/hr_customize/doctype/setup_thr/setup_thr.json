@@ -25,7 +25,6 @@
    "label": "Header"
   },
   {
-   "fetch_from": "unit.company",
    "fieldname": "company",
    "fieldtype": "Link",
    "in_list_view": 1,
@@ -85,8 +84,8 @@
  "grid_page_length": 50,
  "index_web_pages_for_search": 1,
  "links": [],
- "modified": "2026-02-27 09:59:23.713280",
- "modified_by": "Administrator",
+ "modified": "2026-12-14 17:56:07.867538",
+ "modified_by": "dasrezky@gmail.com",
  "module": "HR Customize",
  "name": "Setup THR",
  "naming_rule": "By \"Naming Series\" field",

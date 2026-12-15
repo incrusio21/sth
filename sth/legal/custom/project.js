@@ -79,7 +79,7 @@ frappe.ui.form.on("Project", {
     project_type(frm) {
         frm.trigger("set_dynamic_labels")
     },
-
+    
     proposal(frm) {
         frm.events.get_details_data(frm, "Proposal", frm.doc.proposal)
     },

@@ -227,7 +227,7 @@ def get_proposal_data(doctype, docname=None):
     }
 
     if docname:
-        fieldname = ["company", "supplier"]
+        fieldname = ["company", "supplier", "unit"]
         if doctype == "Proposal":
             fieldname.extend(["spesifikasi_kerja", "keperluan", "jangka_waktu", "denda"])
 

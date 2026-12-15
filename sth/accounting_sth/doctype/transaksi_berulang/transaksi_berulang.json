@@ -421,7 +421,8 @@
   {
    "fieldname": "nilai_bunga",
    "fieldtype": "Currency",
-   "label": "Nilai Bunga"
+   "hidden": 1,
+   "label": "Nilai Bunga (Rp)"
   },
   {
    "fieldname": "total_kredit",
@@ -516,8 +517,8 @@
  "index_web_pages_for_search": 1,
  "is_submittable": 1,
  "links": [],
- "modified": "2026-12-03 15:59:01.576930",
- "modified_by": "Administrator",
+ "modified": "2026-12-11 16:34:44.172574",
+ "modified_by": "dasrezky@gmail.com",
  "module": "Accounting STH",
  "name": "Transaksi Berulang",
  "naming_rule": "Expression",

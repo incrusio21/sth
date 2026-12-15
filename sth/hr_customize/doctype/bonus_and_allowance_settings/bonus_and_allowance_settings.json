@@ -10,9 +10,10 @@
   "column_break_bnad",
   "deduction_bonus_component",
   "thr_default_section",
+  "thr_salary_component_settings",
   "earning_thr_component",
   "deduction_thr_component",
-  "column_break_frao",
+  "thr_natura_settings_section",
   "thr_natura_settings",
   "phk_default_section",
   "earning_phk_component",
@@ -63,10 +64,6 @@
    "fieldtype": "Link",
    "label": "Earning THR Component",
    "options": "Salary Component"
-  },
-  {
-   "fieldname": "column_break_frao",
-   "fieldtype": "Column Break"
   },
   {
    "fieldname": "deduction_thr_component",
@@ -124,6 +121,7 @@
    "options": "Salary Component"
   },
   {
+   "allow_bulk_edit": 1,
    "fieldname": "thr_natura_settings",
    "fieldtype": "Table",
    "label": "THR Natura Settings",
@@ -156,14 +154,26 @@
    "fieldtype": "Table",
    "label": "Loan Details",
    "options": "Loan Account Details"
+  },
+  {
+   "allow_bulk_edit": 1,
+   "fieldname": "thr_salary_component_settings",
+   "fieldtype": "Table",
+   "label": "THR Salary Component Settings",
+   "options": "THR Salary Component Settings"
+  },
+  {
+   "fieldname": "thr_natura_settings_section",
+   "fieldtype": "Section Break",
+   "label": "THR Natura Settings"
   }
  ],
  "grid_page_length": 50,
  "index_web_pages_for_search": 1,
  "issingle": 1,
  "links": [],
- "modified": "2026-12-02 11:12:54.807628",
- "modified_by": "Administrator",
+ "modified": "2026-12-15 09:59:37.639819",
+ "modified_by": "dasrezky@gmail.com",
  "module": "HR Customize",
  "name": "Bonus and Allowance Settings",
  "owner": "Administrator",
