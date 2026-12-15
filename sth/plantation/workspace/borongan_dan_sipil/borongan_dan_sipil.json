@@ -1,6 +1,6 @@
 {
  "charts": [],
- "content": "[{\"id\":\"Y33K0W2yTv\",\"type\":\"header\",\"data\":{\"text\":\"<span class=\\\"h4\\\">Borongan Dan Sipil</span>\",\"col\":12}},{\"id\":\"RC1hFLH4V1\",\"type\":\"card\",\"data\":{\"card_name\":\"Transaksi Non Capex\",\"col\":4}}]",
+ "content": "[{\"id\":\"Y33K0W2yTv\",\"type\":\"header\",\"data\":{\"text\":\"<span class=\\\"h4\\\">Borongan Dan Sipil</span>\",\"col\":12}},{\"id\":\"RC1hFLH4V1\",\"type\":\"card\",\"data\":{\"card_name\":\"Transaksi Borongan dan Sipil\",\"col\":4}}]",
  "creation": "2025-09-29 11:42:19.585150",
  "custom_blocks": [],
  "docstatus": 0,
@@ -16,7 +16,7 @@
   {
    "hidden": 0,
    "is_query_report": 0,
-   "label": "Transaksi Non Capex",
+   "label": "Transaksi Borongan dan Sipil",
    "link_count": 1,
    "link_type": "DocType",
    "onboard": 0,
@@ -33,8 +33,8 @@
    "type": "Link"
   }
  ],
- "modified": "2026-10-02 16:59:43.005815",
- "modified_by": "Administrator",
+ "modified": "2026-12-14 14:34:19.838814",
+ "modified_by": "dasrezky@gmail.com",
  "module": "Plantation",
  "name": "Borongan Dan Sipil",
  "number_cards": [],

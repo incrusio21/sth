@@ -10,7 +10,7 @@
  "idx": 9,
  "is_standard": "Yes",
  "letterhead": null,
- "modified": "2026-10-01 16:18:39.555683",
+ "modified": "2026-12-11 17:03:36.591595",
  "modified_by": "Administrator",
  "module": "Accounting STH",
  "name": "Trial Balance",
@@ -34,6 +34,15 @@
   },
   {
    "role": "ACCT SPV"
+  },
+  {
+   "role": "FINANCE MANAGER"
+  },
+  {
+   "role": "FINANCE SPV/AST FINANCE MANAGER"
+  },
+  {
+   "role": "FINANCE STAFF"
   }
  ],
  "timeout": 0
