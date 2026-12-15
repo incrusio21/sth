@@ -24,6 +24,7 @@
   "loan_subsidy_default_section",
   "subsidy_component",
   "against_subsidy_component",
+  "loan_salary_component_settings",
   "column_break_rioy",
   "monthly_subsidy_component",
   "laporan_gaji_kebun_section",
@@ -186,14 +187,20 @@
    "fieldname": "phk_natura_settings_section",
    "fieldtype": "Section Break",
    "label": "PHK Natura Settings"
+  },
+  {
+   "fieldname": "loan_salary_component_settings",
+   "fieldtype": "Table",
+   "label": "Loan Salary Component Settings",
+   "options": "Loan Salary Component Settings"
   }
  ],
  "grid_page_length": 50,
  "index_web_pages_for_search": 1,
  "issingle": 1,
  "links": [],
- "modified": "2026-12-15 12:07:07.218924",
- "modified_by": "dasrezky@gmail.com",
+ "modified": "2026-12-15 13:43:27.797187",
+ "modified_by": "Administrator",
  "module": "HR Customize",
  "name": "Bonus and Allowance Settings",
  "owner": "Administrator",

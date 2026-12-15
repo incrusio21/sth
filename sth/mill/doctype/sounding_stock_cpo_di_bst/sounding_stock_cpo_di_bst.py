@@ -102,7 +102,7 @@ class SoundingStockCPOdiBST(Document):
 	
 		# stock_saat_ini = get_total_stock[0].qty if get_total_stock else 0
 		stock_saat_ini = self.get_total_stock()
-		self.pengiriman_cpo = self.get_delivery()
+		self.set_pengiriman()
 		self.stock_awal = flt(stock_saat_ini)
 		self.set_adjustment()
 		self.tbs_olah = get_tbs_olah(self.tanggal_proses, self.pabrik)
@@ -110,8 +110,11 @@ class SoundingStockCPOdiBST(Document):
 
 		self.calculate_totals()
 
-	def get_delivery(self):
+	def set_pengiriman(self):
 		"""Pengiriman bersih hari itu: Timbangan keluar dikurangi Timbangan Return.
+
+		Produksi memakai pengiriman_cpo yang sudah bersih; dua field lainnya
+		keterangan asalnya, sama seperti stock awal dan adjustment.
 
 		Return CPO adalah sisa muatan truk yang kembali ke tangki. LHP dan OWL
 		mencatatnya sebagai pengurang pengiriman, jadi di sini pun begitu —
@@ -130,8 +133,9 @@ class SoundingStockCPOdiBST(Document):
 				and coalesce(t.type, '') != 'Return'
 		""",(self.unit,self.tanggal_proses),as_dict=True)
 
-		kirim = flt(data[0].qty) if data else 0
-		return kirim - get_qty_retur_timbangan("CPO", self.unit, self.tanggal_proses)
+		self.pengiriman_sebelum_retur = flt(data[0].qty) if data else 0
+		self.qty_retur = get_qty_retur_timbangan("CPO", self.unit, self.tanggal_proses)
+		self.pengiriman_cpo = self.pengiriman_sebelum_retur - self.qty_retur
 
 	def get_sortasi(self):
 		"""Potongan sortasi yang belum terpakai sampai tanggal proses.
@@ -179,7 +183,7 @@ class SoundingStockCPOdiBST(Document):
 		pernah terhitung sama sekali.
 
 		Timbangan Return di tanggal proses tidak ikut di sini, melainkan
-		mengurangi pengiriman — lihat get_delivery.
+		mengurangi pengiriman — lihat set_pengiriman.
 		"""
 		self.adjustment = get_adjustment_stock(
 			frappe.db.get_value("Item", {"tipe_barang": "CPO"}),
@@ -202,7 +206,7 @@ class SoundingStockCPOdiBST(Document):
 		# NaN sebagai null, jadi yang sampai di sini None - bukan nol. Tanpa flt,
 		# penjumlahannya meledak sebelum sempat divalidasi.
 		total_stock = flt(self.tonase_sebenarnya) + flt(self.tonase_sebenarnya_2)
-		# Timbangan Return sudah mengurangi pengiriman_cpo lewat get_delivery,
+		# Timbangan Return sudah mengurangi pengiriman_cpo lewat set_pengiriman,
 		# jadi tidak dihitung lagi di sini.
 		total_produksi = (total_stock + flt(self.pengiriman_cpo)) - flt(self.stock_awal)
 		self.stock_bst = total_stock

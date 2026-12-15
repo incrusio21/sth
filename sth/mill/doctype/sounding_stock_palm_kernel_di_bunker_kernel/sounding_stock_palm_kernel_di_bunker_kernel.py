@@ -46,10 +46,29 @@ class SoundingStockPalmKerneldiBunkerKernel(Document):
 
 	def hitung_produksi(self):
 		self.stock_akhir = self.volume_sounding
-		# qty Timbangan Return mengurangi produksi, bukan dihitung pengiriman
-		self.produksi = flt(self.stock_akhir) - flt(self.stock_awal) + flt(self.pengiriman) \
-			- get_qty_retur_timbangan("Palm Kernel", self.unit, self.tanggal_proses)
+		# Dibaca ulang di sini, bukan cuma di get_stock: draft yang dibuat sebelum
+		# ada qty_retur masih menyimpan pengiriman kotor.
+		self.set_pengiriman()
+		self.produksi = flt(self.stock_akhir) - flt(self.stock_awal) + flt(self.pengiriman)
 		self.hitung_ker_netto()
+
+	def set_pengiriman(self):
+		"""Pengiriman bersih hari itu: Timbangan keluar dikurangi Timbangan Return.
+
+		Produksi memakai pengiriman yang sudah bersih; dua field lainnya
+		keterangan asalnya. Sejajar dengan set_pengiriman di Sounding CPO.
+		"""
+		data = frappe.db.sql("""
+			select sum(coalesce(netto_2,0)) as qty
+			from `tabTimbangan` t
+			join `tabItem` i on t.kode_barang = i.name
+			where i.tipe_barang = 'Palm Kernel' and t.docstatus = 1 and unit  = %s and t.posting_date = %s
+				and coalesce(t.type, '') != 'Return'
+		""",(self.unit,self.tanggal_proses),as_dict=True)
+
+		self.pengiriman_sebelum_retur = flt(data[0].qty) if data else 0
+		self.qty_retur = get_qty_retur_timbangan("Palm Kernel", self.unit, self.tanggal_proses)
+		self.pengiriman = self.pengiriman_sebelum_retur - self.qty_retur
 
 	def hitung_ker_netto(self):
 		"""KER netto 1 dan 2 dari produksi, tbs olah, dan potongan sortasi.
@@ -178,17 +197,8 @@ class SoundingStockPalmKerneldiBunkerKernel(Document):
 
 	@frappe.whitelist()
 	def get_stock(self):
-		get_delivery = frappe.db.sql("""
-			select sum(coalesce(netto_2,0)) as qty
-			from `tabTimbangan` t
-			join `tabItem` i on t.kode_barang = i.name
-			where i.tipe_barang = 'Palm Kernel' and t.docstatus = 1 and unit  = %s and t.posting_date = %s
-				and coalesce(t.type, '') != 'Return'
-		""",(self.unit,self.tanggal_proses),as_dict=True)
-
 		self.stock_awal = self.get_stock_awal()
 		self.set_adjustment()
-		self.pengiriman = get_delivery[0].qty if get_delivery else 0
 		# Disaring pabrik, sama dengan Sounding CPO. Tanpa saringan itu
 		# get_value memulangkan Data TBS mana saja yang tanggalnya cocok, jadi
 		# pabrik yang soundingnya dihitung belakangan bisa memakai tbs olah
@@ -198,7 +208,7 @@ class SoundingStockPalmKerneldiBunkerKernel(Document):
 		# terkumpul sampai ada olah. Rinciannya di get_potongan_sortasi.
 		self.sortasi = get_potongan_sortasi(self.unit, self.tanggal_proses, self.pabrik)
 
-		# Stock akhir dan produksinya dihitung dengan rumus yang sama seperti waktu
+		# Pengiriman, stock akhir, dan produksinya dihitung dengan rumus yang sama seperti waktu
 		# dokumen disimpan, supaya angka yang muncul begitu tombol ditekan tidak
 		# berubah lagi setelah disimpan. Dipanggil paling akhir karena KER-nya
 		# memakai tbs olah dan sortasi yang baru diisi di atas.
