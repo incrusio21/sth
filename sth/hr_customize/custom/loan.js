@@ -100,10 +100,10 @@ frappe.ui.form.on('Loan', {
 				["unit", "grade"]
 			);
 
-			frm.set_value("unit", employee.message?.unit || "");
-			frm.set_value("golongan", employee.message?.grade || "");
+			await frm.set_value("unit", employee.message?.unit || "");
+			await frm.set_value("golongan", employee.message?.grade || "");
 
-			fetchAccountAndSalaryAccount(frm);
+			await fetchAccountAndSalaryAccount(frm);
 		} else {
 			frm.set_value("unit", "");
 			frm.set_value("golongan", "");
