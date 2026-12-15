@@ -55,18 +55,14 @@ frappe.ui.form.on("Transaksi Bonus", {
   unit(frm) {
     fetchAccountAndSalaryAccount(frm);
   },
+  // Payment Entry baru mengisi rinciannya sendiri dari No Transaksi Bonus
+  // (sth.hr_customize.pembayaran_tunjangan).
   make_payment_entry(frm) {
-    let method = "sth.hr_customize.doctype.transaksi_bonus.transaksi_bonus.get_payment_entry";
-    return frappe.call({
-      method: method,
-      args: {
-        dt: frm.doc.doctype,
-        dn: frm.doc.name,
-      },
-      callback: function (r) {
-        var doclist = frappe.model.sync(r.message);
-        frappe.set_route("Form", doclist[0].doctype, doclist[0].name);
-      },
+    frappe.new_doc("Payment Entry", {
+      payment_type: "Internal Transfer",
+      company: frm.doc.company,
+      tipe_transfer: "Transaksi Bonus",
+      no_transaksi_bonus: frm.doc.name,
     });
   },
   async get_employee_data(frm) {

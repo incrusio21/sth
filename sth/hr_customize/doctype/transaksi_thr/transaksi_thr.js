@@ -62,7 +62,7 @@ frappe.ui.form.on("Transaksi THR", {
     });
   },
   // Payment Entry baru mengisi rinciannya sendiri dari No Transaksi THR
-  // (sth.hr_customize.pembayaran_thr).
+  // (sth.hr_customize.pembayaran_tunjangan).
   make_payment_entry(frm) {
     frappe.new_doc("Payment Entry", {
       payment_type: "Internal Transfer",

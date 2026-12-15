@@ -5,6 +5,8 @@ from frappe.www.printview import get_html_and_style
 import requests as req_lib
 from urllib.parse import quote
 
+from sth.hr_customize.pembayaran_payroll import dokumen_tunjangan
+
 
 def debug():
 	l = frappe.db.sql(""" SELECT name FROM `tabPayment Entry` WHERE tipe_transfer = "Realisasi PDO" """)
@@ -76,9 +78,9 @@ def generate_kriteria_upload_payment(doc, method=None):
 	
 	dokumen = [(ref.reference_doctype, ref.reference_name) for ref in doc.references or []]
 
-	# Pembayaran THR Internal Transfer tidak memakai references
-	if doc.get("tipe_transfer") == "Transaksi THR" and doc.get("no_transaksi_thr"):
-		dokumen.append(("Transaksi THR", doc.no_transaksi_thr))
+	# Pembayaran THR dan Bonus Internal Transfer tidak memakai references
+	if tunjangan := dokumen_tunjangan(doc):
+		dokumen.append((doc.tipe_transfer, tunjangan))
 
 	if not dokumen:
 		return
