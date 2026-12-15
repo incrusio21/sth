@@ -4,6 +4,14 @@
 frappe.ui.form.on("Transaksi THR", {
   refresh(frm) {
     if (frm.doc.docstatus === 0 || frm.is_new()) {
+      frm.set_query("unit", function () {
+        return {
+          filters: {
+            company: frm.doc.company,
+          },
+        };
+      });
+
       cur_frm.toggle_display("get_employee_data", true);
     } else {
       cur_frm.toggle_display("get_employee_data", false);
@@ -43,6 +51,15 @@ frappe.ui.form.on("Transaksi THR", {
 
     frm.refresh_field("table_employee");
     frm.set_df_property("table_employee", "cannot_add_rows", true);
+  },
+  company(frm) {
+    frm.set_query("unit", function () {
+      return {
+        filters: {
+          company: frm.doc.company,
+        },
+      };
+    });
   },
   make_payment_entry(frm) {
     let method = "sth.hr_customize.doctype.transaksi_thr.transaksi_thr.get_payment_entry";
