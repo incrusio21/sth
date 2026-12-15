@@ -74,7 +74,8 @@ def make_purchase_order(source_name, target_doc=None):
 		target.purchase_type = "Capex" if is_fixed_asset else "Non Capex"
 		target.sub_purchase_type = sub_purchase_type
 		target.set_warehouse = frappe.db.get_value("Warehouse",{"company": target.company, "unit": target.unit, "central": 1})
-		
+		target.unit = source.lokasi_pengiriman
+
 		target.run_method("set_missing_values")
 		target.run_method("get_schedule_dates")
 		target.run_method("calculate_taxes_and_totals")
