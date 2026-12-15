@@ -123,7 +123,7 @@ async function fetchAccountAndSalaryAccount(frm) {
 
 	const settings = await frappe.db.get_doc("Bonus and Allowance Settings");
 
-	const rows = (settings.thr_salary_component_settings || [])
+	const rows = (settings.loan_salary_component_settings || [])
 		.filter(row => row.unit === frm.doc.unit);
 
 	const match =
