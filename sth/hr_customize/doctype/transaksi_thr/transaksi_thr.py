@@ -181,6 +181,20 @@ class TransaksiTHR(AccountsController):
 			if row.employee not in salary_map:
 				salary_map[row.employee] = row.base
 
+		# ambil designation_name sekaligus (hindari query di dalam loop)
+		designation_codes = list({e.designation for e in employees if e.designation})
+
+		designation_map = {}
+		if designation_codes:
+			designation_map = {
+				d.name: d.designation_name
+				for d in frappe.get_all(
+					"Designation",
+					filters={"name": ["in", designation_codes]},
+					fields=["name", "designation_name"],
+				)
+			}
+
 		# ambil 1 natura price
 		natura_price = frappe.get_value("Natura Price", {"company": self.company}, "harga_beras", order_by="valid_from desc") or 0
 		
@@ -256,6 +270,7 @@ class TransaksiTHR(AccountsController):
 			# build result
 			results.append({
 				**emp,
+				"designation_name": designation_map.get(emp.designation, ""),
 				"thr_rate": {
 					"gaji_pokok": gaji_pokok,
 					"umr": umr,

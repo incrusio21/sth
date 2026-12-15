@@ -131,7 +131,7 @@ frappe.ui.form.on("Transaksi THR", {
           custom_kriteria: emp.custom_kriteria,
           bank_ac_no: emp.bank_ac_no,
           bank_name: emp.bank_name,
-          designation: emp.designation,
+          designation: emp.designation_name,
           custom_divisi: emp.custom_divisi,
           custom_kriteria: emp.custom_kriteria,
           thr_rule: emp.thr_rate.thr_rule,
