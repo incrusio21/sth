@@ -42,7 +42,11 @@ def get_default_accounts(company, unit=None):
 	"""Default Account Procurement Settings untuk company + unit, satu baris per
 	type: baris unit itu, kalau tidak ada baris company tanpa Unit. Baris unit
 	lain tidak pernah dipinjam, sama dengan Item Defaults
-	(sth/controllers/item_default_unit.py)."""
+	(sth/controllers/item_default_unit.py).
+
+	Baris yang akunnya belum diisi dianggap tidak ada. Kalau ikut dikembalikan,
+	form SQ/PO/PINV memasang baris pajak tanpa Account Head dan dokumennya tidak
+	bisa disimpan walau type itu tidak dipakai."""
 	rows = frappe.get_all(
 		"Procurement Settings Account",
 		filters={"parenttype": "Procurement Settings", "company": company},
@@ -53,7 +57,7 @@ def get_default_accounts(company, unit=None):
 	# dokumen baru tidak bergeser gara-gara baris unit ada di bawah
 	per_type = {}
 	for row in rows:
-		if row.unit and row.unit != unit:
+		if not row.account or (row.unit and row.unit != unit):
 			continue
 		# baris unit yang cocok menang atas baris tanpa Unit
 		if row.type not in per_type or (row.unit and not per_type[row.type].unit):

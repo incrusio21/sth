@@ -501,7 +501,10 @@ doc_events = {
 			"sth.buying_sth.custom.purchase_order.set_default_waktu_penyerahan",
 			"sth.buying_sth.custom.purchase_order.update_quotation"
 		],
-		"validate": "sth.buying_sth.custom.purchase_order.set_sub_total"
+		"validate": [
+			"sth.buying_sth.custom.purchase_order.set_sub_total",
+			"sth.custom.supplier_quotation.validate_biaya_tanpa_akun",
+		]
 	},
 	"Purchase Receipt": {
 		"validate": ["sth.custom.purchase_receipt.set_purchase_order_if_exist", "sth.custom.purchase_receipt.validate_overreceipt"],
@@ -517,6 +520,7 @@ doc_events = {
 			"sth.custom.purchase_invoice.validate_pengakuan_tbs_belum_ditarik",
 			"sth.custom.purchase_invoice.validate_nomor_invoice_unik",
 			"sth.buying_sth.custom.ongkos_angkut_transportir.validate_ongkos_angkut_transportir",
+			"sth.custom.supplier_quotation.validate_biaya_tanpa_akun",
 		],
 		"on_submit": "sth.custom.purchase_invoice.set_training_event_purchase_invoice",
 		"before_save": "sth.custom.purchase_invoice.update_keterangan",
@@ -553,7 +557,10 @@ doc_events = {
 	"Supplier Quotation": {
 		# "before_submit": "sth.custom.supplier_quotation.update_status_rfq",
 		"before_validate": "sth.custom.supplier_quotation.samakan_akun_taxes_company",
-		"validate": "sth.custom.supplier_quotation.validate_duplicate_supplier",
+		"validate": [
+			"sth.custom.supplier_quotation.validate_duplicate_supplier",
+			"sth.custom.supplier_quotation.validate_biaya_tanpa_akun",
+		],
 		"on_submit": ["sth.custom.supplier_quotation.create_po_draft","sth.custom.material_request.calculate_percent_quoted"]
 	},
 	
