@@ -182,3 +182,7 @@ sth.patches.centang_default_report_view
 # 2 Blok TBM Draft, TPH, Kemandoran, Gudang, divisi/kemandoran Employee, dan
 # kendaraan baru. Excel tidak di repo karena berisi NIK. Default-nya uji coba;
 # tulis dengan --kwargs "{'berkas': '/path/excel.xlsx', 'terapkan': 1}".
+# isi_qty_retur_sounding_cpo juga tidak didaftarkan: mengisi Pengiriman CPO
+# (Sebelum Retur) dan Qty Retur di Sounding CPO lama; angka lain tidak disentuh.
+# Jalankan sesudah migrate. Default-nya uji coba; tulis dengan
+# --kwargs "{'terapkan': 1}".

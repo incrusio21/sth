@@ -34,7 +34,8 @@ REKAP_SOUNDING = {
 		"ste_hanya_positif": False,
 		"turunan": (
 			"stock_awal_sebelum_adjustment", "adjustment", "stock_awal",
-			"pengiriman_cpo", "stock_bst", "produksi_cpo",
+			"pengiriman_sebelum_retur", "qty_retur", "pengiriman_cpo",
+			"stock_bst", "produksi_cpo",
 			"tbs_olah", "potongan_sortasi", "oer_netto_1", "oer_netto_2",
 			"total_produksi_bulanan", "rata_rata_oer_bulanan",
 		),
