@@ -97,7 +97,7 @@ frappe.ui.form.on('Loan', {
 			const employee = await frappe.db.get_value(
 				"Employee",
 				frm.doc.applicant,
-				"unit"
+				["unit", "grade"]
 			);
 
 			frm.set_value("unit", employee.message?.unit || "");
