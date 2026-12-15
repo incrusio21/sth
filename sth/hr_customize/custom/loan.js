@@ -126,6 +126,8 @@ async function fetchAccountAndSalaryAccount(frm) {
 		args: { jenis: "loan", unit: frm.doc.unit, golongan: frm.doc.golongan },
 	});
 
+	console.log("komponen", komponen);
+
 	await frm.set_value("subsidy_component", komponen ? komponen.subsidy_component : null);
 	await frm.set_value("against_subsidy_component", komponen ? komponen.against_subsidy_component : null);
 	await frm.set_value("monthly_subsidy_component", komponen ? komponen.monthly_subsidy_component : null);
