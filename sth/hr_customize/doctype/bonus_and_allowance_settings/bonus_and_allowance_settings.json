@@ -6,8 +6,8 @@
  "engine": "InnoDB",
  "field_order": [
   "bonus_default_section",
+  "bonus_salary_component_settings",
   "earning_bonus_component",
-  "column_break_bnad",
   "deduction_bonus_component",
   "thr_default_section",
   "thr_salary_component_settings",
@@ -16,9 +16,10 @@
   "thr_natura_settings_section",
   "thr_natura_settings",
   "phk_default_section",
+  "phk_salary_component_settings",
   "earning_phk_component",
   "deduction_phk_component",
-  "column_break_iplp",
+  "phk_natura_settings_section",
   "phk_natura_settings",
   "loan_subsidy_default_section",
   "subsidy_component",
@@ -40,16 +41,14 @@
   {
    "fieldname": "earning_bonus_component",
    "fieldtype": "Link",
+   "hidden": 1,
    "label": "Earning Bonus Component",
    "options": "Salary Component"
   },
   {
-   "fieldname": "column_break_bnad",
-   "fieldtype": "Column Break"
-  },
-  {
    "fieldname": "deduction_bonus_component",
    "fieldtype": "Link",
+   "hidden": 1,
    "label": "Deduction Bonus Component",
    "options": "Salary Component"
   },
@@ -80,12 +79,9 @@
   {
    "fieldname": "earning_phk_component",
    "fieldtype": "Link",
+   "hidden": 1,
    "label": "Earning PHK Component",
    "options": "Salary Component"
-  },
-  {
-   "fieldname": "column_break_iplp",
-   "fieldtype": "Column Break"
   },
   {
    "fieldname": "deduction_phk_component",
@@ -94,6 +90,7 @@
    "options": "Salary Component"
   },
   {
+   "collapsible": 1,
    "fieldname": "loan_subsidy_default_section",
    "fieldtype": "Section Break",
    "label": "Loan Subsidy Default"
@@ -134,6 +131,7 @@
    "options": "PHK Natura Settings"
   },
   {
+   "collapsible": 1,
    "fieldname": "laporan_gaji_kebun_section",
    "fieldtype": "Section Break",
    "label": "Laporan Gaji Kebun"
@@ -150,6 +148,7 @@
    "label": "Loan"
   },
   {
+   "allow_bulk_edit": 1,
    "fieldname": "loan_details",
    "fieldtype": "Table",
    "label": "Loan Details",
@@ -163,16 +162,37 @@
    "options": "THR Salary Component Settings"
   },
   {
+   "collapsible": 1,
    "fieldname": "thr_natura_settings_section",
    "fieldtype": "Section Break",
    "label": "THR Natura Settings"
+  },
+  {
+   "allow_bulk_edit": 1,
+   "fieldname": "bonus_salary_component_settings",
+   "fieldtype": "Table",
+   "label": "Bonus Salary Component Settings",
+   "options": "Bonus Salary Component Settings"
+  },
+  {
+   "allow_bulk_edit": 1,
+   "fieldname": "phk_salary_component_settings",
+   "fieldtype": "Table",
+   "label": "PHK Salary Component Settings",
+   "options": "PHK Salary Component Settings"
+  },
+  {
+   "collapsible": 1,
+   "fieldname": "phk_natura_settings_section",
+   "fieldtype": "Section Break",
+   "label": "PHK Natura Settings"
   }
  ],
  "grid_page_length": 50,
  "index_web_pages_for_search": 1,
  "issingle": 1,
  "links": [],
- "modified": "2026-12-15 09:59:37.639819",
+ "modified": "2026-12-15 12:07:07.218924",
  "modified_by": "dasrezky@gmail.com",
  "module": "HR Customize",
  "name": "Bonus and Allowance Settings",

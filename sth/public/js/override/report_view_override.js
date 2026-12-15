@@ -10,7 +10,9 @@ frappe.views.ReportView = class CustomReportView extends frappe.views.ReportView
 			return frappe.db.get_list("Report", {
 				filters: {
 					ref_doctype: route[1],
-					name: ["like", "%Report : %"]
+					report_type: "Report Builder",
+					default_report_view: 1,
+					disabled: 0
 				},
 				fields: ["name"],
 				limit: 1
