@@ -141,6 +141,7 @@
   {
    "fieldname": "employee",
    "fieldtype": "Link",
+   "hidden": 1,
    "label": "Person in Charge",
    "options": "Employee",
    "read_only": 1
@@ -229,8 +230,8 @@
  "index_web_pages_for_search": 1,
  "is_submittable": 1,
  "links": [],
- "modified": "2026-02-28 09:12:48.900206",
- "modified_by": "Administrator",
+ "modified": "2026-12-15 15:13:51.122504",
+ "modified_by": "dasrezky@gmail.com",
  "module": "HR Customize",
  "name": "Transaksi THR",
  "naming_rule": "Expression",
