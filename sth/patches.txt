@@ -190,3 +190,6 @@ sth.patches.centang_default_report_view
 # Kernel, dan Pengiriman lama yang masih kotor dijadikan bersih; produksi tidak
 # disentuh. Jalankan sesudah migrate. Default-nya uji coba; tulis dengan
 # --kwargs "{'terapkan': 1}".
+# hitung_ulang_sounding_desember juga tidak didaftarkan: menghitung ulang Sounding
+# CPO dan Palm Kernel mulai 1 Desember 2026 berikut Stock Entry-nya dalam satu
+# transaksi. Default-nya uji coba; tulis dengan --kwargs "{'terapkan': 1}".
