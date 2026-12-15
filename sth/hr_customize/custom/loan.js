@@ -101,8 +101,36 @@ frappe.ui.form.on('Loan', {
 			);
 
 			frm.set_value("unit", employee.message?.unit || "");
+			frm.set_value("golongan", employee.message?.grade || "");
+
+			fetchAccountAndSalaryAccount(frm);
 		} else {
 			frm.set_value("unit", "");
+			frm.set_value("golongan", "");
 		}
 	}
-})
+});
+
+async function fetchAccountAndSalaryAccount(frm) {
+	if (!frm.doc.unit) {
+		await frm.set_value({
+			subsidy_component: null,
+			against_subsidy_component: null,
+			monthly_subsidy_component: null
+		});
+		return;
+	}
+
+	const { message: komponen } = await frappe.call({
+		method: "sth.hr_customize.doctype.bonus_and_allowance_settings.bonus_and_allowance_settings.get_salary_component_unit",
+		args: { jenis: "loan", unit: frm.doc.unit, golongan: frm.doc.golongan },
+	});
+
+	await frm.set_value("subsidy_component", komponen ? komponen.subsidy_component : null);
+	await frm.set_value("against_subsidy_component", komponen ? komponen.against_subsidy_component : null);
+	await frm.set_value("monthly_subsidy_component", komponen ? komponen.monthly_subsidy_component : null);
+
+	if (!komponen) {
+		frappe.msgprint(__("Loan Salary Component untuk Unit {0} belum diatur.", [frm.doc.unit]));
+	}
+}
