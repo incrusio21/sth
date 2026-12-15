@@ -179,8 +179,8 @@ async function fetchAccountAndSalaryAccount(frm) {
     await frm.set_value({
       salary_account: null,
       credit_to: null,
-      earning_thr_component: null,
-      deduction_thr_component: null
+      earning_bonus_component: null,
+      deduction_bonus_component: null
     });
     return;
   }
@@ -204,7 +204,7 @@ async function fetchAccountAndSalaryAccount(frm) {
   await frm.set_value("deduction_bonus_component", match ? match.deduction_bonus_component : null);
 
   if (!match) {
-    frappe.msgprint(__("THR Salary Component untuk Unit {0} belum diatur.", [frm.doc.unit]));
+    frappe.msgprint(__("Bonus Salary Component untuk Unit {0} belum diatur.", [frm.doc.unit]));
   }
 }
 

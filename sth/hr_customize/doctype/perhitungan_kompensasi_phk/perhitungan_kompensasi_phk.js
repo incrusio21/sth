@@ -79,25 +79,59 @@ function setDefaultData(frm) {
 }
 
 async function fetchAccountAndSalaryAccount(frm) {
+    if (!frm.doc.unit) {
+        await frm.set_value({
+            salary_account: null,
+            credit_to: null,
+            earning_phk_component: null,
+            deduction_phk_component: null
+        });
+        return;
+    }
+
     const unit = await frappe.db.get_doc("Unit", frm.doc.unit);
-    const salarySettings = await frappe.call({
-        method: "frappe.client.get",
-        args: {
-            doctype: "Bonus and Allowance Settings",
-            name: "Bonus and Allowance Settings"
-        }
-    });
+    const settings = await frappe.db.get_doc("Bonus and Allowance Settings");
 
     if (unit) {
-        frm.set_value("salary_account", unit.default_phk_salary_account);
-        frm.set_value("credit_to", unit.default_phk_account);
+        await frm.set_value("salary_account", unit.default_phk_salary_account);
+        await frm.set_value("credit_to", unit.default_phk_account);
     }
 
-    if (salarySettings.message) {
-        frm.set_value("earning_phk_component", salarySettings.message.earning_phk_component);
-        frm.set_value("deduction_phk_component", salarySettings.message.deduction_phk_component);
+    const rows = (settings.phk_salary_component_settings || [])
+        .filter(row => row.unit === frm.doc.unit);
+
+    const match =
+        rows.find(row => frm.doc.eg && row.golongan === frm.doc.eg) ||
+        rows.find(row => !row.golongan);
+
+    await frm.set_value("earning_phk_component", match ? match.earning_phk_component : null);
+    await frm.set_value("deduction_phk_component", match ? match.deduction_phk_component : null);
+
+    if (!match) {
+        frappe.msgprint(__("PHK Salary Component untuk Unit {0} belum diatur.", [frm.doc.unit]));
     }
 }
+
+// async function fetchAccountAndSalaryAccount(frm) {
+//     const unit = await frappe.db.get_doc("Unit", frm.doc.unit);
+//     const salarySettings = await frappe.call({
+//         method: "frappe.client.get",
+//         args: {
+//             doctype: "Bonus and Allowance Settings",
+//             name: "Bonus and Allowance Settings"
+//         }
+//     });
+
+//     if (unit) {
+//         frm.set_value("salary_account", unit.default_phk_salary_account);
+//         frm.set_value("credit_to", unit.default_phk_account);
+//     }
+
+//     if (salarySettings.message) {
+//         frm.set_value("earning_phk_component", salarySettings.message.earning_phk_component);
+//         frm.set_value("deduction_phk_component", salarySettings.message.deduction_phk_component);
+//     }
+// }
 
 function createPayment(frm) {
     if (frm.doc.docstatus == 1 && frm.doc.outstanding_amount > 0) {
