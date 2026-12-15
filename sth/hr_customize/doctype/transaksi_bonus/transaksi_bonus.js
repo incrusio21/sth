@@ -189,11 +189,11 @@ async function fetchAccountAndSalaryAccount(frm) {
   const settings = await frappe.db.get_doc("Bonus and Allowance Settings");
 
   if (unit) {
-    await frm.set_value("salary_account", unit.default_thr_salary_account);
-    await frm.set_value("credit_to", unit.default_thr_account);
+    await frm.set_value("salary_account", unit.default_bonus_salary_account);
+    await frm.set_value("credit_to", unit.default_bonus_account);
   }
 
-  const rows = (settings.thr_salary_component_settings || [])
+  const rows = (settings.bonus_salary_component_settings || [])
     .filter(row => row.unit === frm.doc.unit);
 
   const match =
