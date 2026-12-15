@@ -20,11 +20,17 @@ from frappe.utils import cint, flt
 DOCTYPE = "Sounding Stock CPO di BST"
 
 
-def execute(terapkan=0):
+def execute(terapkan=0, sejak=None, unit=None):
 	terapkan = cint(terapkan)
+	filters = {"docstatus": ("<", 2)}
+	if sejak:
+		filters["tanggal_proses"] = (">=", sejak)
+	if unit:
+		filters["unit"] = unit
+
 	dokumen = frappe.get_all(
 		DOCTYPE,
-		filters={"docstatus": ("<", 2)},
+		filters=filters,
 		fields=["name", "unit", "tanggal_proses", "pengiriman_cpo", "pengiriman_sebelum_retur", "qty_retur"],
 		order_by="tanggal_proses asc, creation asc",
 		limit_page_length=0,

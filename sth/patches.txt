@@ -193,3 +193,6 @@ sth.patches.centang_default_report_view
 # hitung_ulang_sounding_desember juga tidak didaftarkan: menghitung ulang Sounding
 # CPO dan Palm Kernel mulai 1 Desember 2026 berikut Stock Entry-nya dalam satu
 # transaksi. Default-nya uji coba; tulis dengan --kwargs "{'terapkan': 1}".
+# hitung_retur_sounding juga tidak didaftarkan: menjalankan kedua isi_qty_retur
+# di atas sekaligus mulai 1 Desember 2026. Default-nya uji coba; tulis dengan
+# --kwargs "{'terapkan': 1}".
