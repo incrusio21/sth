@@ -147,7 +147,7 @@ class PlantationController(AccountsController):
         pass
 
 @frappe.whitelist()
-def fetch_kegiatan_company(kegiatan, company, unit=None, fieldname=None):
+def fetch_kegiatan_company(kegiatan, company, unit=None, divisi=None, blok=None, fieldname=None):
     # unit opsional: pemanggil yang belum mengirim unit langsung jatuh ke baris
     # Kegiatan Company tanpa unit, bukan meledak karena argumen kurang
     if isinstance(fieldname, str):
