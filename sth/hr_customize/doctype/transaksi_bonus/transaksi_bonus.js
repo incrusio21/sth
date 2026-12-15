@@ -4,6 +4,13 @@
 frappe.ui.form.on("Transaksi Bonus", {
   async refresh(frm) {
     if (frm.doc.docstatus === 0 || frm.is_new()) {
+      frm.set_query("unit", function () {
+        return {
+          filters: {
+            company: frm.doc.company,
+          },
+        };
+      });
       cur_frm.toggle_display("get_employee_data", true);
     } else {
       cur_frm.toggle_display("get_employee_data", false);
@@ -35,6 +42,15 @@ frappe.ui.form.on("Transaksi Bonus", {
         frm.refresh_field("table_employee");
       });
     }
+  },
+  company(frm) {
+    frm.set_query("unit", function () {
+      return {
+        filters: {
+          company: frm.doc.company,
+        },
+      };
+    });
   },
   unit(frm) {
     fetchAccountAndSalaryAccount(frm);
@@ -159,25 +175,59 @@ frappe.ui.form.on("Detail Transaksi Bonus", {
 });
 
 async function fetchAccountAndSalaryAccount(frm) {
+  if (!frm.doc.unit) {
+    await frm.set_value({
+      salary_account: null,
+      credit_to: null,
+      earning_thr_component: null,
+      deduction_thr_component: null
+    });
+    return;
+  }
+
   const unit = await frappe.db.get_doc("Unit", frm.doc.unit);
-  const salarySettings = await frappe.call({
-    method: "frappe.client.get",
-    args: {
-      doctype: "Bonus and Allowance Settings",
-      name: "Bonus and Allowance Settings"
-    }
-  });
+  const settings = await frappe.db.get_doc("Bonus and Allowance Settings");
 
   if (unit) {
-    frm.set_value("salary_account", unit.default_bonus_salary_account);
-    frm.set_value("credit_to", unit.default_bonus_account);
+    await frm.set_value("salary_account", unit.default_thr_salary_account);
+    await frm.set_value("credit_to", unit.default_thr_account);
   }
 
-  if (salarySettings.message) {
-    frm.set_value("earning_bonus_component", salarySettings.message.earning_bonus_component);
-    frm.set_value("deduction_bonus_component", salarySettings.message.deduction_bonus_component);
+  const rows = (settings.thr_salary_component_settings || [])
+    .filter(row => row.unit === frm.doc.unit);
+
+  const match =
+    rows.find(row => frm.doc.eg && row.golongan === frm.doc.eg) ||
+    rows.find(row => !row.golongan);
+
+  await frm.set_value("earning_bonus_component", match ? match.earning_bonus_component : null);
+  await frm.set_value("deduction_bonus_component", match ? match.deduction_bonus_component : null);
+
+  if (!match) {
+    frappe.msgprint(__("THR Salary Component untuk Unit {0} belum diatur.", [frm.doc.unit]));
   }
 }
+
+// async function fetchAccountAndSalaryAccount(frm) {
+//   const unit = await frappe.db.get_doc("Unit", frm.doc.unit);
+//   const salarySettings = await frappe.call({
+//     method: "frappe.client.get",
+//     args: {
+//       doctype: "Bonus and Allowance Settings",
+//       name: "Bonus and Allowance Settings"
+//     }
+//   });
+
+//   if (unit) {
+//     frm.set_value("salary_account", unit.default_bonus_salary_account);
+//     frm.set_value("credit_to", unit.default_bonus_account);
+//   }
+
+//   if (salarySettings.message) {
+//     frm.set_value("earning_bonus_component", salarySettings.message.earning_bonus_component);
+//     frm.set_value("deduction_bonus_component", salarySettings.message.deduction_bonus_component);
+//   }
+// }
 
 sth.plantation.TransaksiBonus = class TransaksiBonus extends sth.plantation.AccountsController {
   refresh() {
