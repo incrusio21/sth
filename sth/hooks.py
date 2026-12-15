@@ -383,6 +383,9 @@ doc_events = {
 	# "Item Group": {
 	# 	"validate": "sth.procurement_sth.custom.item.check_persetujuan",
 	# },
+	"Report": {
+		"validate": "sth.custom.report.jaga_satu_default_report_view"
+	},
 	"Leave Type": {
 		"on_change": "sth.hr_customize.custom.leave_type.clear_cache"
 	},
