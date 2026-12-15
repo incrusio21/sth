@@ -121,18 +121,20 @@ async function fetchAccountAndSalaryAccount(frm) {
 		return;
 	}
 
-	const { message: komponen } = await frappe.call({
-		method: "sth.hr_customize.doctype.bonus_and_allowance_settings.bonus_and_allowance_settings.get_salary_component_unit",
-		args: { jenis: "loan", unit: frm.doc.unit, golongan: frm.doc.golongan },
-	});
+	const settings = await frappe.db.get_doc("Bonus and Allowance Settings");
 
-	console.log("komponen", komponen);
+	const rows = (settings.thr_salary_component_settings || [])
+		.filter(row => row.unit === frm.doc.unit);
+
+	const match =
+		rows.find(row => frm.doc.golongan && row.golongan === frm.doc.golongan) ||
+		rows.find(row => !row.golongan);
 
 	await frm.set_value("subsidy_component", komponen ? komponen.subsidy_component : null);
 	await frm.set_value("against_subsidy_component", komponen ? komponen.against_subsidy_component : null);
 	await frm.set_value("monthly_subsidy_component", komponen ? komponen.monthly_subsidy_component : null);
 
-	if (!komponen) {
+	if (!match) {
 		frappe.msgprint(__("Loan Salary Component untuk Unit {0} belum diatur.", [frm.doc.unit]));
 	}
 }

@@ -5,7 +5,7 @@ import frappe
 from frappe import _, scrub
 from frappe.model.document import Document
 
-KOMPONEN_PER_UNIT = ("thr", "bonus", "phk", "loan")
+KOMPONEN_PER_UNIT = ("thr", "bonus", "phk")
 
 
 class BonusandAllowanceSettings(Document):
