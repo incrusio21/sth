@@ -721,6 +721,47 @@ frappe.ui.form.on("Payment Entry", {
 	},
 });
 
+// Pembayaran THR dari Transaksi THR, polanya sama dengan Daftar BPJS di atas;
+// isinya dari sth.hr_customize.pembayaran_thr.
+frappe.ui.form.on("Payment Entry", {
+	setup(frm) {
+		frm.set_query("no_transaksi_thr", () => ({
+			filters: Object.assign({ docstatus: 1 }, frm.doc.company ? { company: frm.doc.company } : {}),
+		}));
+	},
+
+	no_transaksi_thr(frm) {
+		if (frm.doc.tipe_transfer !== "Transaksi THR") return;
+		if (!frm.doc.no_transaksi_thr) {
+			frm.clear_table("rincian_payroll");
+			frm.refresh_field("rincian_payroll");
+			sth.pembayaran_payroll.hitung_total(frm);
+			return;
+		}
+		sth.pembayaran_payroll.isi_transaksi_thr(frm);
+	},
+
+	refresh(frm) {
+		if (frm.doc.tipe_transfer !== "Transaksi THR") return;
+
+		// Baris hanya lahir dari Transaksi THR, supaya akunnya pasti cocok.
+		frm.set_df_property("rincian_payroll", "cannot_add_rows", true);
+
+		if (frm.doc.docstatus === 0 && frm.doc.no_transaksi_thr) {
+			frm.add_custom_button(__("Ambil Ulang Tagihan THR"), () => {
+				sth.pembayaran_payroll.isi_transaksi_thr(frm);
+			}, __("THR"));
+		}
+
+		// Dokumen baru dari tombol di Transaksi THR datang tanpa rincian.
+		if (frm.is_new() && frm.doc.no_transaksi_thr && !(frm.doc.rincian_payroll || []).length
+			&& !frm.__tagihan_thr_ditawarkan) {
+			frm.__tagihan_thr_ditawarkan = true;
+			sth.pembayaran_payroll.isi_transaksi_thr(frm);
+		}
+	},
+});
+
 frappe.ui.form.on("Payment Entry Payroll", {
 	amount(frm) {
 		sth.pembayaran_payroll.hitung_total(frm);
@@ -1821,6 +1862,7 @@ function apply_account(frm, account) {
     const is_paid_from_transfer = [
         "Payroll Entry",
         "Daftar BPJS",
+        "Transaksi THR",
         "Realisasi PDO",
         "PDO",
         "Dividen Sent",
