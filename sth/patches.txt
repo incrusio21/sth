@@ -186,3 +186,7 @@ sth.patches.centang_default_report_view
 # (Sebelum Retur) dan Qty Retur di Sounding CPO lama; angka lain tidak disentuh.
 # Jalankan sesudah migrate. Default-nya uji coba; tulis dengan
 # --kwargs "{'terapkan': 1}".
+# isi_qty_retur_sounding_pk juga tidak didaftarkan: sama untuk Sounding Palm
+# Kernel, dan Pengiriman lama yang masih kotor dijadikan bersih; produksi tidak
+# disentuh. Jalankan sesudah migrate. Default-nya uji coba; tulis dengan
+# --kwargs "{'terapkan': 1}".
