@@ -90,24 +90,21 @@ async function fetchAccountAndSalaryAccount(frm) {
     }
 
     const unit = await frappe.db.get_doc("Unit", frm.doc.unit);
-    const settings = await frappe.db.get_doc("Bonus and Allowance Settings");
 
     if (unit) {
         await frm.set_value("salary_account", unit.default_phk_salary_account);
         await frm.set_value("credit_to", unit.default_phk_account);
     }
 
-    const rows = (settings.phk_salary_component_settings || [])
-        .filter(row => row.unit === frm.doc.unit);
+    const { message: komponen } = await frappe.call({
+        method: "sth.hr_customize.doctype.bonus_and_allowance_settings.bonus_and_allowance_settings.get_salary_component_unit",
+        args: { jenis: "phk", unit: frm.doc.unit, golongan: frm.doc.eg },
+    });
 
-    const match =
-        rows.find(row => frm.doc.eg && row.golongan === frm.doc.eg) ||
-        rows.find(row => !row.golongan);
+    await frm.set_value("earning_phk_component", komponen ? komponen.earning : null);
+    await frm.set_value("deduction_phk_component", komponen ? komponen.deduction : null);
 
-    await frm.set_value("earning_phk_component", match ? match.earning_phk_component : null);
-    await frm.set_value("deduction_phk_component", match ? match.deduction_phk_component : null);
-
-    if (!match) {
+    if (!komponen) {
         frappe.msgprint(__("PHK Salary Component untuk Unit {0} belum diatur.", [frm.doc.unit]));
     }
 }
