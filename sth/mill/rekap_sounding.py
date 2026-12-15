@@ -33,8 +33,8 @@ REKAP_SOUNDING = {
 		# sebagai Material Issue.
 		"ste_hanya_positif": False,
 		"turunan": (
-			"stock_awal_sebelum_adjustment", "adjustment", "stock_awal",
-			"pengiriman_sebelum_retur", "qty_retur", "pengiriman_cpo",
+			"stock_awal_sebelum_adjustment", "adjustment", "qty_retur",
+			"stock_awal", "pengiriman_cpo",
 			"stock_bst", "produksi_cpo",
 			"tbs_olah", "potongan_sortasi", "oer_netto_1", "oer_netto_2",
 			"total_produksi_bulanan", "rata_rata_oer_bulanan",
@@ -49,8 +49,8 @@ REKAP_SOUNDING = {
 		# sini supaya pengecekan "STE sudah benar" ikut tahu.
 		"ste_hanya_positif": True,
 		"turunan": (
-			"stock_awal_sebelum_adjustment", "adjustment", "stock_awal",
-			"pengiriman_sebelum_retur", "qty_retur", "pengiriman",
+			"stock_awal_sebelum_adjustment", "adjustment", "qty_retur",
+			"stock_awal", "pengiriman",
 			"stock_akhir", "produksi",
 			"tbs_olah", "sortasi", "ker_netto_1", "ker_netto_2",
 			"total_produksi_bulanan", "rata_rata_ker_bulanan",
@@ -231,7 +231,7 @@ def hitung_ulang_setelah_timbangan(doc, method=None):
 	yang membentuk stock awal sounding hari berikutnya.
 
 	Tipe timbangannya tidak disaring, cuma jenis barangnya. Sounding membaca
-	Timbangan Return juga, sebagai pengurang pengiriman, jadi pemicunya harus melihat seluruh Timbangan
+	Timbangan Return juga, sebagai penambah stock awal, jadi pemicunya harus melihat seluruh Timbangan
 	submitted hari itu untuk barang bertipe CPO atau Palm Kernel.
 
 	Selama tidak ada sounding submitted di tanggal itu atau sesudahnya, tidak

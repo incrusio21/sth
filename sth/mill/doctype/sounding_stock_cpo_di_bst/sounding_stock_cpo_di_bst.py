@@ -105,25 +105,23 @@ class SoundingStockCPOdiBST(Document):
 		self.set_pengiriman()
 		self.stock_awal = flt(stock_saat_ini)
 		self.set_adjustment()
+		# Paling akhir: pecahan adjustment di atas berpijak pada saldo Stock Ledger
+		self.stock_awal = flt(self.stock_awal) + flt(self.qty_retur)
 		self.tbs_olah = get_tbs_olah(self.tanggal_proses, self.pabrik)
 		self.potongan_sortasi = self.get_sortasi()
 
 		self.calculate_totals()
 
 	def set_pengiriman(self):
-		"""Pengiriman bersih hari itu: Timbangan keluar dikurangi Timbangan Return.
+		"""Pengiriman hari itu dari Timbangan keluar, dan Timbangan Return-nya.
 
-		Produksi memakai pengiriman_cpo yang sudah bersih; dua field lainnya
-		keterangan asalnya, sama seperti stock awal dan adjustment.
+		Return CPO adalah sisa muatan truk yang kembali ke tangki. Returnya
+		menambah stock awal (lihat get_data), tidak memotong pengiriman:
+		permintaan user 15 Desember 2026. Contohnya 10 Desember TPRM: pengiriman
+		tetap 78.440 dan stock awalnya bertambah 890.
 
-		Return CPO adalah sisa muatan truk yang kembali ke tangki. LHP dan OWL
-		mencatatnya sebagai pengurang pengiriman, jadi di sini pun begitu —
-		contohnya 20 November TPRM: kirim 68.450 - retur 200 = 68.250.
-
-		Dulu returnya dijadikan adjustment yang menambah stock awal (contohnya
-		SSCPODB-0172, 31 Oktober: 758.041,1 + 10.770). Produksinya sama persis —
-		rumusnya stock BST + pengiriman - stock awal — tapi stock awal dan
-		pengirimannya sama-sama tidak cocok dengan LHP di hari yang ada returnya.
+		Produksinya sama saja dengan waktu retur masih memotong pengiriman, karena
+		rumusnya stock BST + pengiriman - stock awal.
 		"""
 		data = frappe.db.sql("""
 			select sum(coalesce(netto_2,0)) as qty
@@ -133,9 +131,8 @@ class SoundingStockCPOdiBST(Document):
 				and coalesce(t.type, '') != 'Return'
 		""",(self.unit,self.tanggal_proses),as_dict=True)
 
-		self.pengiriman_sebelum_retur = flt(data[0].qty) if data else 0
+		self.pengiriman_cpo = flt(data[0].qty) if data else 0
 		self.qty_retur = get_qty_retur_timbangan("CPO", self.unit, self.tanggal_proses)
-		self.pengiriman_cpo = self.pengiriman_sebelum_retur - self.qty_retur
 
 	def get_sortasi(self):
 		"""Potongan sortasi yang belum terpakai sampai tanggal proses.
@@ -182,8 +179,8 @@ class SoundingStockCPOdiBST(Document):
 		tanggal sounding sebelumnya — yang justru ada di dalam stock awal — tidak
 		pernah terhitung sama sekali.
 
-		Timbangan Return di tanggal proses tidak ikut di sini, melainkan
-		mengurangi pengiriman — lihat set_pengiriman.
+		Timbangan Return di tanggal proses bukan adjustment. Ia punya kolom sendiri,
+		qty_retur, yang ditambahkan ke stock awal sesudah method ini.
 		"""
 		self.adjustment = get_adjustment_stock(
 			frappe.db.get_value("Item", {"tipe_barang": "CPO"}),
@@ -206,8 +203,8 @@ class SoundingStockCPOdiBST(Document):
 		# NaN sebagai null, jadi yang sampai di sini None - bukan nol. Tanpa flt,
 		# penjumlahannya meledak sebelum sempat divalidasi.
 		total_stock = flt(self.tonase_sebenarnya) + flt(self.tonase_sebenarnya_2)
-		# Timbangan Return sudah mengurangi pengiriman_cpo lewat set_pengiriman,
-		# jadi tidak dihitung lagi di sini.
+		# Timbangan Return sudah ada di dalam stock_awal (get_data), jadi tidak
+		# dihitung lagi di sini.
 		total_produksi = (total_stock + flt(self.pengiriman_cpo)) - flt(self.stock_awal)
 		self.stock_bst = total_stock
 		# Dua desimal, sama dengan qty di Stock Ledger. stock_awal dibaca dari

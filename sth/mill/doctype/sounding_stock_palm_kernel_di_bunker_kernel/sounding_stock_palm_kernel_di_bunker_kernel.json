@@ -40,9 +40,8 @@
   "get_stock",
   "stock_awal_sebelum_adjustment",
   "adjustment",
-  "stock_awal",
-  "pengiriman_sebelum_retur",
   "qty_retur",
+  "stock_awal",
   "pengiriman",
   "stock_akhir",
   "produksi",
@@ -240,13 +239,6 @@
    "fieldtype": "Float",
    "in_preview": 1,
    "label": "Stock Awal ",
-   "precision": "0",
-   "read_only": 1
-  },
-  {
-   "fieldname": "pengiriman_sebelum_retur",
-   "fieldtype": "Float",
-   "label": "Pengiriman (Sebelum Retur)",
    "precision": "0",
    "read_only": 1
   },
@@ -495,7 +487,7 @@
  "index_web_pages_for_search": 1,
  "is_submittable": 1,
  "links": [],
- "modified": "2026-12-15 17:00:00.000000",
+ "modified": "2026-12-15 19:00:00.000000",
  "modified_by": "Administrator",
  "module": "Mill",
  "name": "Sounding Stock Palm Kernel di Bunker Kernel",

@@ -46,17 +46,19 @@ class SoundingStockPalmKerneldiBunkerKernel(Document):
 
 	def hitung_produksi(self):
 		self.stock_akhir = self.volume_sounding
-		# Dibaca ulang di sini, bukan cuma di get_stock: draft yang dibuat sebelum
-		# ada qty_retur masih menyimpan pengiriman kotor.
+		# Dibaca ulang di sini, bukan cuma di get_stock: draft lama masih menyimpan
+		# pengiriman yang dipotong retur. Stock awal disusun dari pecahannya, bukan
+		# ditambah retur, supaya menyimpan berkali-kali tidak menambah returnya lagi.
 		self.set_pengiriman()
+		self.stock_awal = flt(self.stock_awal_sebelum_adjustment) + flt(self.adjustment) + flt(self.qty_retur)
 		self.produksi = flt(self.stock_akhir) - flt(self.stock_awal) + flt(self.pengiriman)
 		self.hitung_ker_netto()
 
 	def set_pengiriman(self):
-		"""Pengiriman bersih hari itu: Timbangan keluar dikurangi Timbangan Return.
+		"""Pengiriman hari itu dari Timbangan keluar, dan Timbangan Return-nya.
 
-		Produksi memakai pengiriman yang sudah bersih; dua field lainnya
-		keterangan asalnya. Sejajar dengan set_pengiriman di Sounding CPO.
+		Returnya menambah stock awal (lihat hitung_produksi), tidak memotong
+		pengiriman. Sejajar dengan set_pengiriman di Sounding CPO.
 		"""
 		data = frappe.db.sql("""
 			select sum(coalesce(netto_2,0)) as qty
@@ -66,9 +68,8 @@ class SoundingStockPalmKerneldiBunkerKernel(Document):
 				and coalesce(t.type, '') != 'Return'
 		""",(self.unit,self.tanggal_proses),as_dict=True)
 
-		self.pengiriman_sebelum_retur = flt(data[0].qty) if data else 0
+		self.pengiriman = flt(data[0].qty) if data else 0
 		self.qty_retur = get_qty_retur_timbangan("Palm Kernel", self.unit, self.tanggal_proses)
-		self.pengiriman = self.pengiriman_sebelum_retur - self.qty_retur
 
 	def hitung_ker_netto(self):
 		"""KER netto 1 dan 2 dari produksi, tbs olah, dan potongan sortasi.

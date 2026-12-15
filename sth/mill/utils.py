@@ -300,7 +300,7 @@ RENDEMEN_BULANAN = {
 
 
 def get_qty_retur_timbangan(tipe_barang, unit, tanggal_proses):
-	"""Netto Timbangan Return pada tanggal proses, untuk mengurangi pengiriman sounding.
+	"""Netto Timbangan Return pada tanggal proses, untuk menambah stock awal sounding.
 
 	Diambil nilai mutlaknya per baris supaya arah timbang Return (netto bisa
 	minus) tidak membalik tandanya, sama seperti Timbangan.qty_retur.

@@ -182,17 +182,10 @@ sth.patches.centang_default_report_view
 # 2 Blok TBM Draft, TPH, Kemandoran, Gudang, divisi/kemandoran Employee, dan
 # kendaraan baru. Excel tidak di repo karena berisi NIK. Default-nya uji coba;
 # tulis dengan --kwargs "{'berkas': '/path/excel.xlsx', 'terapkan': 1}".
-# isi_qty_retur_sounding_cpo juga tidak didaftarkan: mengisi Pengiriman CPO
-# (Sebelum Retur) dan Qty Retur di Sounding CPO lama; angka lain tidak disentuh.
-# Jalankan sesudah migrate. Default-nya uji coba; tulis dengan
-# --kwargs "{'terapkan': 1}".
-# isi_qty_retur_sounding_pk juga tidak didaftarkan: sama untuk Sounding Palm
-# Kernel, dan Pengiriman lama yang masih kotor dijadikan bersih; produksi tidak
-# disentuh. Jalankan sesudah migrate. Default-nya uji coba; tulis dengan
-# --kwargs "{'terapkan': 1}".
 # hitung_ulang_sounding_desember juga tidak didaftarkan: menghitung ulang Sounding
 # CPO dan Palm Kernel mulai 1 Desember 2026 berikut Stock Entry-nya dalam satu
 # transaksi. Default-nya uji coba; tulis dengan --kwargs "{'terapkan': 1}".
-# hitung_retur_sounding juga tidak didaftarkan: menjalankan kedua isi_qty_retur
-# di atas sekaligus mulai 1 Desember 2026. Default-nya uji coba; tulis dengan
-# --kwargs "{'terapkan': 1}".
+# hitung_retur_sounding juga tidak didaftarkan: memindahkan retur dari Pengiriman
+# ke Stock Awal di Sounding CPO dan Palm Kernel mulai 1 Desember 2026; produksi dan
+# Stock Entry tidak disentuh. Jalankan sesudah migrate. Default-nya uji coba; tulis
+# dengan --kwargs "{'terapkan': 1}".

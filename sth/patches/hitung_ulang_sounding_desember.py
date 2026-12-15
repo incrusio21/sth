@@ -13,7 +13,7 @@ Satu doctype atau satu unit saja: 'doctype' dan 'unit' di kwargs yang sama.
 
 Yang dikerjakan sama dengan tombol Hitung Ulang (hitung_ulang_rekap): rekap tiap
 dokumen dibaca ulang urut tanggal proses, dan Stock Entry dokumen submitted yang
-tidak lagi cocok dibuat ulang. Kolom Sebelum Retur dan Qty Retur ikut terisi.
+tidak lagi cocok dibuat ulang. Qty Retur ikut terisi dan menambah Stock Awal.
 Dokumen sebelum Desember beserta Stock Entry-nya tidak disentuh. Tidak ada batas
 akhir: stock awal tiap dokumen dibentuk dokumen sebelumnya, jadi kalau dijalankan
 sesudah Desember, dokumen Januari dan seterusnya memang harus ikut.
