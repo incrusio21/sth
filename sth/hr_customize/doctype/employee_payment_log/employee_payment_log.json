@@ -1,7 +1,6 @@
 {
  "actions": [],
  "allow_rename": 1,
- "autoname": "format:{component_type}-{#####}",
  "creation": "2025-09-10 11:34:49.600559",
  "doctype": "DocType",
  "engine": "InnoDB",
@@ -202,11 +201,10 @@
  "in_create": 1,
  "index_web_pages_for_search": 1,
  "links": [],
- "modified": "2026-10-02 10:00:00.000000",
+ "modified": "2026-12-15 12:37:27.220049",
  "modified_by": "Administrator",
  "module": "HR Customize",
  "name": "Employee Payment Log",
- "naming_rule": "Expression",
  "owner": "Administrator",
  "permissions": [
   {
