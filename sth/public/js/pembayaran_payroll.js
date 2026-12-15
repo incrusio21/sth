@@ -225,24 +225,30 @@ $.extend(sth.pembayaran_payroll, {
 		});
 	},
 
-	// Payment Entry Tipe Transfer Transaksi THR: rincian diisi dengan sisa
-	// hutang THR di akun Credit To-nya (sth.hr_customize.pembayaran_thr).
-	isi_transaksi_thr(frm) {
+	// Tipe Transfer, sama dengan nama doctype-nya, ke field Link di Payment
+	// Entry; sama dengan FIELD_TUNJANGAN di server.
+	FIELD_TUNJANGAN: { "Transaksi THR": "no_transaksi_thr", "Transaksi Bonus": "no_transaksi_bonus" },
+
+	// Payment Entry THR dan Bonus: rincian diisi dengan sisa hutang di akun
+	// Credit To dokumennya (sth.hr_customize.pembayaran_tunjangan).
+	isi_tunjangan(frm) {
+		const doctype = frm.doc.tipe_transfer;
 		return this.isi_dari_dokumen(frm, {
-			doctype: "Transaksi THR",
-			nama: frm.doc.no_transaksi_thr,
-			method: "sth.hr_customize.pembayaran_thr.get_tagihan_thr",
-			arg: "transaksi_thr",
+			doctype,
+			nama: frm.doc[this.FIELD_TUNJANGAN[doctype]],
+			method: "sth.hr_customize.pembayaran_tunjangan.get_tagihan_tunjangan",
+			arg: "name",
+			args: { doctype },
 		});
 	},
 
-	async isi_dari_dokumen(frm, { doctype, nama, method, arg }) {
+	async isi_dari_dokumen(frm, { doctype, nama, method, arg, args = {} }) {
 		const me = this;
 		if (!nama) return;
 
 		const r = await frappe.call({
 			method,
-			args: { [arg]: nama, payment_entry: frm.is_new() ? null : frm.doc.name },
+			args: { ...args, [arg]: nama, payment_entry: frm.is_new() ? null : frm.doc.name },
 			freeze: true,
 			freeze_message: __("Menghitung tagihan {0}...", [doctype]),
 		});
@@ -311,7 +317,8 @@ $.extend(sth.pembayaran_payroll, {
 
 	// Bank dan rekening dari baris rincian; kosong kalau tidak ada.
 	tujuan_transfer(frm) {
-		if (!["Payroll Entry", "Daftar BPJS", "Transaksi THR"].includes(frm.doc.tipe_transfer)) return { bank: "", no_rekening: "" };
+		const berrincian = ["Payroll Entry", "Daftar BPJS", ...Object.keys(this.FIELD_TUNJANGAN)];
+		if (!berrincian.includes(frm.doc.tipe_transfer)) return { bank: "", no_rekening: "" };
 
 		const unik = (f) =>
 			[...new Set((frm.doc.rincian_payroll || []).map((d) => (d[f] || "").trim()).filter(Boolean))].join(", ");

@@ -46,8 +46,10 @@ TABEL_RINCIAN = "rincian_payroll"
 DOCTYPE_RINCIAN = "Payment Entry Payroll"
 
 # Tipe Transfer yang tagihannya ada di tabel rincian. Daftar BPJS diisi
-# sth.hr_customize.pembayaran_bpjs, Transaksi THR sth.hr_customize.pembayaran_thr.
-TIPE_TRANSFER_RINCIAN = ("Payroll Entry", "Daftar BPJS", "Transaksi THR")
+# sth.hr_customize.pembayaran_bpjs, THR dan Bonus sth.hr_customize.pembayaran_tunjangan.
+# FIELD_TUNJANGAN: Tipe Transfer, sama dengan nama doctype-nya, ke field Link di Payment Entry.
+FIELD_TUNJANGAN = {"Transaksi THR": "no_transaksi_thr", "Transaksi Bonus": "no_transaksi_bonus"}
+TIPE_TRANSFER_RINCIAN = ("Payroll Entry", "Daftar BPJS", *FIELD_TUNJANGAN)
 
 TOLERANSI = 0.005
 
@@ -484,15 +486,21 @@ def tujuan_transfer(pe):
 	return ", ".join(bank), ", ".join(rekening)
 
 
+def dokumen_tunjangan(pe):
+	"""Transaksi THR atau Transaksi Bonus yang dibayar Payment Entry ini, kalau ada."""
+	field = FIELD_TUNJANGAN.get(pe.get("tipe_transfer"))
+	return pe.get(field) if field else None
+
+
 def gl_pembayaran_payroll(pe):
 	"""Debit tiap baris rincian ke akun yang dikredit accrual.
 
-	Pembayaran THR menunjuk Transaksi THR-nya sebagai against voucher, supaya
+	Pembayaran THR dan Bonus menunjuk dokumennya sebagai against voucher, supaya
 	hutangnya tertutup di payment ledger kalau akunnya berparty.
 	"""
 	against = {}
-	if pe.tipe_transfer == "Transaksi THR":
-		against = {"against_voucher_type": "Transaksi THR", "against_voucher": pe.no_transaksi_thr}
+	if dokumen := dokumen_tunjangan(pe):
+		against = {"against_voucher_type": pe.tipe_transfer, "against_voucher": dokumen}
 
 	return [
 		{
