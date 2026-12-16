@@ -15,6 +15,7 @@ import "./override/add_to_locals";
 // import "./override/multi_select_dialog_override";
 import "./override/multi_select_override2";
 import "./override/multi_select_dialog_checkmap";
+import "./override/datatable_instance";
 import "./override/report_view_override";
 import "./override/formatter_override";
 // sesudah formatter_override: berkas itu mengosongkan frappe.form.link_formatters
