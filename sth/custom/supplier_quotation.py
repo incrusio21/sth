@@ -1,6 +1,9 @@
 import frappe,json
 from collections import defaultdict
 
+from frappe import _
+from frappe.utils import flt
+
 def create_po_draft(doc,method):
     from sth.overrides.supplier_quotation import make_purchase_order
     po = make_purchase_order(doc.name)
@@ -214,6 +217,54 @@ def samakan_akun_taxes_company(doc, method=None):
     samakan_cost_center_company(doc)
     if doc.doctype == "Supplier Quotation":
         samakan_warehouse_company(doc)
+
+
+# Field biaya di header dan type Default Account-nya di Procurement Settings
+BIAYA_TYPE = {
+    "total_biaya_ongkos_angkut": "Ongkos Angkut",
+    "pph_22": "PPH 22",
+    "pbbkb": "PBBKB",
+    "cost": "Cost",
+}
+
+
+def validate_biaya_tanpa_akun(doc, method=None):
+    """validate Supplier Quotation / Purchase Order / Purchase Invoice: tolak biaya yang
+    diisi padahal akunnya belum diatur, karena biaya itu tidak punya baris taxes dan
+    diam-diam hilang dari grand total.
+
+    Biaya yang sudah punya baris taxes senilai itu dibiarkan: akunnya bisa terbawa dari
+    dokumen asal atau dari sebelum setelannya dikosongkan. Dokumen yang dibuat sistem
+    (ignore_mandatory) diperiksa waktu disimpan orang. Tanpa Unit cuma diperingatkan,
+    sebab field itu tersembunyi di Supplier Quotation."""
+    if doc.docstatus != 0 or doc.flags.ignore_mandatory or not doc.company:
+        return
+
+    nilai_taxes = [abs(flt(row.tax_amount)) for row in doc.get("taxes") or []]
+    hilang = {
+        tipe: flt(doc.get(field))
+        for field, tipe in BIAYA_TYPE.items()
+        if flt(doc.get(field)) and not any(abs(abs(flt(doc.get(field))) - n) < 1 for n in nilai_taxes)
+    }
+    if not hilang:
+        return
+
+    from sth.procurement_sth.doctype.procurement_settings.procurement_settings import get_default_accounts
+
+    berakun = {row.type for row in get_default_accounts(doc.company, doc.get("unit"))}
+    tanpa_akun = [tipe for tipe in hilang if tipe not in berakun]
+    if not tanpa_akun:
+        return
+
+    pesan = _(
+        "{0} diisi, tapi akunnya belum diatur untuk company {1} unit {2}, jadi tidak ikut "
+        "terhitung di Grand Total. Isi akunnya di Procurement Settings, tabel Default Account, "
+        "lalu muat ulang halaman ini."
+    ).format(frappe.bold(", ".join(tanpa_akun)), frappe.bold(doc.company), frappe.bold(doc.get("unit") or _("(kosong)")))
+
+    if doc.get("unit"):
+        frappe.throw(pesan, title=_("Akun Biaya Belum Diatur"))
+    frappe.msgprint(pesan, title=_("Akun Biaya Belum Diatur"), indicator="orange")
 
 
 def akun_bernomor_sama(akun, company):

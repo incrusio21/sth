@@ -70,7 +70,17 @@ def create_sq():
 	doc_sq.pbbkb = flt(charges_and_discount.get('pbbkb'))
 
 	doc_sq.taxes = []
-	tax_template = get_taxes_template(doc_sq.company, doc_sq.get("unit"))
+	# Akunnya dicatat per unit, sedangkan SQ dari form ini tidak membawa unit
+	unit = frappe.db.get_value("Request for Quotation", rfq_name, "unit") or doc_sq.lokasi_pengiriman
+	tax_template = get_taxes_template(doc_sq.company, unit)
+
+	# Tanpa akun biayanya tidak punya baris taxes dan hilang dari grand total
+	berakun = {row.type for row in tax_template}
+	tanpa_akun = [tipe for tipe, field in map_tax.items() if flt(charges_and_discount.get(field)) and tipe not in berakun]
+	if tanpa_akun:
+		frappe.local.response["http_status_code"] = 422
+		return ["{} belum bisa diproses, silakan hubungi bagian pembelian".format(", ".join(tanpa_akun))]
+
 	for row in tax_template:
 		field_name = map_tax[row.type]
 

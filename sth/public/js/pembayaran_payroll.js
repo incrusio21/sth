@@ -216,15 +216,41 @@ $.extend(sth.pembayaran_payroll, {
 
 	// Payment Entry Tipe Transfer Daftar BPJS: rincian diisi dengan sisa tiap
 	// akun hutang BPJS Daftar BPJS itu (sth.hr_customize.pembayaran_bpjs).
-	async isi_daftar_bpjs(frm) {
+	isi_daftar_bpjs(frm) {
+		return this.isi_dari_dokumen(frm, {
+			doctype: "Daftar BPJS",
+			nama: frm.doc.no_daftar_bpjs,
+			method: "sth.hr_customize.pembayaran_bpjs.get_tagihan_daftar_bpjs",
+			arg: "daftar_bpjs",
+		});
+	},
+
+	// Tipe Transfer, sama dengan nama doctype-nya, ke field Link di Payment
+	// Entry; sama dengan FIELD_TUNJANGAN di server.
+	FIELD_TUNJANGAN: { "Transaksi THR": "no_transaksi_thr", "Transaksi Bonus": "no_transaksi_bonus" },
+
+	// Payment Entry THR dan Bonus: rincian diisi dengan sisa hutang di akun
+	// Credit To dokumennya (sth.hr_customize.pembayaran_tunjangan).
+	isi_tunjangan(frm) {
+		const doctype = frm.doc.tipe_transfer;
+		return this.isi_dari_dokumen(frm, {
+			doctype,
+			nama: frm.doc[this.FIELD_TUNJANGAN[doctype]],
+			method: "sth.hr_customize.pembayaran_tunjangan.get_tagihan_tunjangan",
+			arg: "name",
+			args: { doctype },
+		});
+	},
+
+	async isi_dari_dokumen(frm, { doctype, nama, method, arg, args = {} }) {
 		const me = this;
-		if (!frm.doc.no_daftar_bpjs) return;
+		if (!nama) return;
 
 		const r = await frappe.call({
-			method: "sth.hr_customize.pembayaran_bpjs.get_tagihan_daftar_bpjs",
-			args: { daftar_bpjs: frm.doc.no_daftar_bpjs, payment_entry: frm.is_new() ? null : frm.doc.name },
+			method,
+			args: { ...args, [arg]: nama, payment_entry: frm.is_new() ? null : frm.doc.name },
 			freeze: true,
-			freeze_message: __("Menghitung tagihan Daftar BPJS..."),
+			freeze_message: __("Menghitung tagihan {0}...", [doctype]),
 		});
 		const data = r.message;
 		if (!data) return;
@@ -233,8 +259,9 @@ $.extend(sth.pembayaran_payroll, {
 			frappe.msgprint({
 				title: __("Sudah Pernah Dibayar"),
 				indicator: "orange",
-				message: __("Daftar BPJS {0} sudah dibayar lewat {1}.", [
-					frm.doc.no_daftar_bpjs,
+				message: __("{0} {1} sudah dibayar lewat {2}.", [
+					doctype,
+					nama,
 					data.pembayaran_lama.map((d) => me.tautan("Payment Entry", d)).join(", "),
 				]),
 			});
@@ -245,6 +272,8 @@ $.extend(sth.pembayaran_payroll, {
 			// handler unit mengisi Bank Account dan paid_from-nya
 			await frm.set_value("unit", data.unit);
 		}
+		if (data.cost_center) await frm.set_value("cost_center", data.cost_center);
+		if (data.remarks) await frm.set_value("remarks", data.remarks);
 
 		const bersisa = (data.tagihan || []).filter((t) => flt(t.sisa) > 0);
 		frm.clear_table("rincian_payroll");
@@ -266,7 +295,7 @@ $.extend(sth.pembayaran_payroll, {
 		frm.refresh_field("rincian_payroll");
 
 		if (!bersisa.length) {
-			frappe.msgprint(__("Daftar BPJS {0} sudah lunas.", [frm.doc.no_daftar_bpjs]));
+			frappe.msgprint(__("{0} {1} sudah lunas.", [doctype, nama]));
 		} else {
 			await frm.set_value("paid_to", bersisa[0].account);
 		}
@@ -288,7 +317,8 @@ $.extend(sth.pembayaran_payroll, {
 
 	// Bank dan rekening dari baris rincian; kosong kalau tidak ada.
 	tujuan_transfer(frm) {
-		if (!["Payroll Entry", "Daftar BPJS"].includes(frm.doc.tipe_transfer)) return { bank: "", no_rekening: "" };
+		const berrincian = ["Payroll Entry", "Daftar BPJS", ...Object.keys(this.FIELD_TUNJANGAN)];
+		if (!berrincian.includes(frm.doc.tipe_transfer)) return { bank: "", no_rekening: "" };
 
 		const unik = (f) =>
 			[...new Set((frm.doc.rincian_payroll || []).map((d) => (d[f] || "").trim()).filter(Boolean))].join(", ");

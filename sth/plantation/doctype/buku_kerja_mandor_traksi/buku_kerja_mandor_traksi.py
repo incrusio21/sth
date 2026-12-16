@@ -678,6 +678,19 @@ def get_details_employee(childrens, posting_date, new_employee=None):
 
 	return childrens
 
+def _find_kegiatan_detail(details, kegiatan, unit=None, divisi=None, blok=None):
+	# Prioritas: unit + divisi + blok -> unit + divisi -> unit -> tanpa unit
+	values = (unit or "", divisi or "", blok or "")
+
+	for depth in range(len(values), -1, -1):
+		if not all(values[:depth]):
+			continue
+		key = (kegiatan, *values[:depth], *[""] * (len(values) - depth))
+		if key in details:
+			return details[key]
+
+	return {}
+
 @frappe.whitelist()
 def get_details_kegiatan(childrens, company, unit, update_upah=True):
 	childrens = frappe.parse_json(childrens)
@@ -688,8 +701,13 @@ def get_details_kegiatan(childrens, company, unit, update_upah=True):
 	details = _get_kegiatan_details(company, {d.get("kegiatan") for d in childrens})
 
 	for ch in childrens:
-		kegiatan = ch.get("kegiatan")
-		kc = details.get((kegiatan, ch.get("unit") or unit)) or details.get((kegiatan, "")) or {}
+		kc = _find_kegiatan_detail(
+			details,
+			ch.get("kegiatan"),
+			unit=ch.get("unit") or unit,
+			divisi=ch.get("divisi"),
+			blok=ch.get("blok"),
+		)
 
 		upah_kegiatan = not kc.get("use_basic_salary")
 		upah = ch.get("upah_hasil")
@@ -718,6 +736,8 @@ def _get_kegiatan_details(company, kegiatan_list):
 		.select(
 			kc.parent,
 			IfNull(kc.unit, "").as_("unit"),
+			IfNull(kc.divisi, "").as_("divisi"),
+			IfNull(kc.blok, "").as_("blok"),
 			IfNull(kc.position, "Operator").as_("position"),
 			k.traksi_type,
 			kc.account,
@@ -734,7 +754,7 @@ def _get_kegiatan_details(company, kegiatan_list):
 
 	result = {}
 	for r in rows:
-		data = result.setdefault((r.parent, r.unit), {"position": {}})
+		data = result.setdefault((r.parent, r.unit, r.divisi, r.blok), {"position": {}})
 
 		# posisi Operator dianggap kegiatan utama
 		if r.position == "Operator":

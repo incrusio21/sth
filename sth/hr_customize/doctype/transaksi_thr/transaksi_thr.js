@@ -4,6 +4,14 @@
 frappe.ui.form.on("Transaksi THR", {
   refresh(frm) {
     if (frm.doc.docstatus === 0 || frm.is_new()) {
+      frm.set_query("unit", function () {
+        return {
+          filters: {
+            company: frm.doc.company,
+          },
+        };
+      });
+
       cur_frm.toggle_display("get_employee_data", true);
     } else {
       cur_frm.toggle_display("get_employee_data", false);
@@ -44,18 +52,23 @@ frappe.ui.form.on("Transaksi THR", {
     frm.refresh_field("table_employee");
     frm.set_df_property("table_employee", "cannot_add_rows", true);
   },
+  company(frm) {
+    frm.set_query("unit", function () {
+      return {
+        filters: {
+          company: frm.doc.company,
+        },
+      };
+    });
+  },
+  // Payment Entry baru mengisi rinciannya sendiri dari No Transaksi THR
+  // (sth.hr_customize.pembayaran_tunjangan).
   make_payment_entry(frm) {
-    let method = "sth.hr_customize.doctype.transaksi_thr.transaksi_thr.get_payment_entry";
-    return frappe.call({
-      method: method,
-      args: {
-        dt: frm.doc.doctype,
-        dn: frm.doc.name,
-      },
-      callback: function (r) {
-        var doclist = frappe.model.sync(r.message);
-        frappe.set_route("Form", doclist[0].doctype, doclist[0].name);
-      },
+    frappe.new_doc("Payment Entry", {
+      payment_type: "Internal Transfer",
+      company: frm.doc.company,
+      tipe_transfer: "Transaksi THR",
+      no_transaksi_thr: frm.doc.name,
     });
   },
   async unit(frm) {
@@ -131,7 +144,7 @@ frappe.ui.form.on("Transaksi THR", {
           custom_kriteria: emp.custom_kriteria,
           bank_ac_no: emp.bank_ac_no,
           bank_name: emp.bank_name,
-          designation: emp.designation,
+          designation: emp.designation_name,
           custom_divisi: emp.custom_divisi,
           custom_kriteria: emp.custom_kriteria,
           thr_rule: emp.thr_rate.thr_rule,
@@ -195,25 +208,56 @@ frappe.ui.form.on("Transaksi THR", {
 });
 
 async function fetchAccountAndSalaryAccount(frm) {
+  if (!frm.doc.unit) {
+    await frm.set_value({
+      salary_account: null,
+      credit_to: null,
+      earning_thr_component: null,
+      deduction_thr_component: null
+    });
+    return;
+  }
+
   const unit = await frappe.db.get_doc("Unit", frm.doc.unit);
-  const salarySettings = await frappe.call({
-    method: "frappe.client.get",
-    args: {
-      doctype: "Bonus and Allowance Settings",
-      name: "Bonus and Allowance Settings"
-    }
-  });
 
   if (unit) {
-    frm.set_value("salary_account", unit.default_thr_salary_account);
-    frm.set_value("credit_to", unit.default_thr_account);
+    await frm.set_value("salary_account", unit.default_thr_salary_account);
+    await frm.set_value("credit_to", unit.default_thr_account);
   }
 
-  if (salarySettings.message) {
-    frm.set_value("earning_thr_component", salarySettings.message.earning_thr_component);
-    frm.set_value("deduction_thr_component", salarySettings.message.deduction_thr_component);
+  const { message: komponen } = await frappe.call({
+    method: "sth.hr_customize.doctype.bonus_and_allowance_settings.bonus_and_allowance_settings.get_salary_component_unit",
+    args: { jenis: "thr", unit: frm.doc.unit, golongan: frm.doc.employee_grade },
+  });
+
+  await frm.set_value("earning_thr_component", komponen ? komponen.earning : null);
+  await frm.set_value("deduction_thr_component", komponen ? komponen.deduction : null);
+
+  if (!komponen) {
+    frappe.msgprint(__("THR Salary Component untuk Unit {0} belum diatur.", [frm.doc.unit]));
   }
 }
+
+// async function fetchAccountAndSalaryAccount(frm) {
+//   const unit = await frappe.db.get_doc("Unit", frm.doc.unit);
+//   const salarySettings = await frappe.call({
+//     method: "frappe.client.get",
+//     args: {
+//       doctype: "Bonus and Allowance Settings",
+//       name: "Bonus and Allowance Settings"
+//     }
+//   });
+
+//   if (unit) {
+//     frm.set_value("salary_account", unit.default_thr_salary_account);
+//     frm.set_value("credit_to", unit.default_thr_account);
+//   }
+
+//   if (salarySettings.message) {
+//     frm.set_value("earning_thr_component", salarySettings.message.earning_thr_component);
+//     frm.set_value("deduction_thr_component", salarySettings.message.deduction_thr_component);
+//   }
+// }
 
 sth.plantation.TransaksiTHR = class TransaksiTHR extends sth.plantation.AccountsController {
   refresh() {

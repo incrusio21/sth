@@ -79,25 +79,56 @@ function setDefaultData(frm) {
 }
 
 async function fetchAccountAndSalaryAccount(frm) {
+    if (!frm.doc.unit) {
+        await frm.set_value({
+            salary_account: null,
+            credit_to: null,
+            earning_phk_component: null,
+            deduction_phk_component: null
+        });
+        return;
+    }
+
     const unit = await frappe.db.get_doc("Unit", frm.doc.unit);
-    const salarySettings = await frappe.call({
-        method: "frappe.client.get",
-        args: {
-            doctype: "Bonus and Allowance Settings",
-            name: "Bonus and Allowance Settings"
-        }
-    });
 
     if (unit) {
-        frm.set_value("salary_account", unit.default_phk_salary_account);
-        frm.set_value("credit_to", unit.default_phk_account);
+        await frm.set_value("salary_account", unit.default_phk_salary_account);
+        await frm.set_value("credit_to", unit.default_phk_account);
     }
 
-    if (salarySettings.message) {
-        frm.set_value("earning_phk_component", salarySettings.message.earning_phk_component);
-        frm.set_value("deduction_phk_component", salarySettings.message.deduction_phk_component);
+    const { message: komponen } = await frappe.call({
+        method: "sth.hr_customize.doctype.bonus_and_allowance_settings.bonus_and_allowance_settings.get_salary_component_unit",
+        args: { jenis: "phk", unit: frm.doc.unit, golongan: frm.doc.eg },
+    });
+
+    await frm.set_value("earning_phk_component", komponen ? komponen.earning : null);
+    await frm.set_value("deduction_phk_component", komponen ? komponen.deduction : null);
+
+    if (!komponen) {
+        frappe.msgprint(__("PHK Salary Component untuk Unit {0} belum diatur.", [frm.doc.unit]));
     }
 }
+
+// async function fetchAccountAndSalaryAccount(frm) {
+//     const unit = await frappe.db.get_doc("Unit", frm.doc.unit);
+//     const salarySettings = await frappe.call({
+//         method: "frappe.client.get",
+//         args: {
+//             doctype: "Bonus and Allowance Settings",
+//             name: "Bonus and Allowance Settings"
+//         }
+//     });
+
+//     if (unit) {
+//         frm.set_value("salary_account", unit.default_phk_salary_account);
+//         frm.set_value("credit_to", unit.default_phk_account);
+//     }
+
+//     if (salarySettings.message) {
+//         frm.set_value("earning_phk_component", salarySettings.message.earning_phk_component);
+//         frm.set_value("deduction_phk_component", salarySettings.message.deduction_phk_component);
+//     }
+// }
 
 function createPayment(frm) {
     if (frm.doc.docstatus == 1 && frm.doc.outstanding_amount > 0) {

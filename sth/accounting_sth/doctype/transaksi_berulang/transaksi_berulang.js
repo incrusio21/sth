@@ -245,6 +245,7 @@ frappe.ui.form.on('Transaksi Berulang', {
     },
     tanggal_berakhir: function(frm){
         hitung_jumlah_angsuran(frm)
+        generate_leasing_schedule(frm)
     },
 
 });
@@ -279,9 +280,11 @@ function saldo_awal_leasing(frm){
          + flt(frm.doc.biaya_admin) + flt(frm.doc.admin_polis);
 }
 
-// Jumlah angsuran = banyaknya tanggal angsuran yang jatuh sampai Tanggal Berakhir.
-// DP ada di Tanggal Efektif, angsuran ke-n di Tanggal Efektif + n bulan
-// (generate_leasing_schedule), jadi 01-12-2026 s/d 31-12-2027 = 12 angsuran.
+// Jumlah angsuran = selisih bulan kalender Tanggal Efektif ke Tanggal Berakhir;
+// tanggal (hari) diabaikan. Sudah termasuk baris Tenor 0 (Total Pembayaran
+// Pertama, berisi angsuran pertama), jadi jumlah 12 = Tenor 0 + 11 angsuran
+// bulanan (generate_leasing_schedule). Contoh: 11-12-2025 s/d 01-12-2026 = 12,
+// 01-12-2026 s/d 01-12-2027 = 12.
 function hitung_jumlah_angsuran(frm){
     if (!frm.doc.tanggal_efektif || !frm.doc.tanggal_berakhir) return;
 
@@ -291,11 +294,9 @@ function hitung_jumlah_angsuran(frm){
         return;
     }
 
-    let bulan = 0;
-    while (frappe.datetime.add_months(frm.doc.tanggal_efektif, bulan + 1).slice(0, 10) <= frm.doc.tanggal_berakhir) {
-        bulan++;
-    }
-    frm.set_value('jumlah_angsuran', bulan);
+    const [th_awal, bln_awal] = frm.doc.tanggal_efektif.split('-').map(cint);
+    const [th_akhir, bln_akhir] = frm.doc.tanggal_berakhir.split('-').map(cint);
+    frm.set_value('jumlah_angsuran', (th_akhir - th_awal) * 12 + (bln_akhir - bln_awal));
 }
 
 function hitung_pembayaran_angsuran_perbulan(frm){
@@ -304,7 +305,9 @@ function hitung_pembayaran_angsuran_perbulan(frm){
                        + flt(frm.doc.nilai_bunga);
 
     frm.doc.total_kredit                 = total_kredit;
-    frm.doc.pembayaran_angsuran_perbulan = total_kredit / parseInt(frm.doc.jumlah_angsuran || 1);
+    // Angsuran pertama sudah dibayar di Tenor 0 (nilai_pelunasan sudah dikurangi),
+    // jadi sisa kredit dibagi ke angsuran bulanan sisanya.
+    frm.doc.pembayaran_angsuran_perbulan = total_kredit / jumlah_angsuran_bulanan(frm);
     frm.refresh_fields(["total_kredit", "pembayaran_angsuran_perbulan"]);
 
     generate_leasing_schedule(frm);
@@ -646,11 +649,17 @@ function reset_and_notify(frm, invoice, message) {
 }
 
 // ─── Helper ──────────────────────────────────────────────────
+// Banyaknya baris angsuran bulanan sesudah Tenor 0: jumlah angsuran dikurangi
+// angsuran pertama yang ikut dibayar di Tenor 0.
+function jumlah_angsuran_bulanan(frm) {
+    return Math.max(cint(frm.doc.jumlah_angsuran) - 1, 1);
+}
+
 function generate_leasing_schedule(frm) {
     if (!frm.doc.tanggal_efektif || !frm.doc.jumlah_angsuran || !frm.doc.pembayaran_angsuran_perbulan) return;
     frm.clear_table("transaksi_berulang_leasing_table");
 
-    const jumlah   = parseInt(frm.doc.jumlah_angsuran);
+    const jumlah   = jumlah_angsuran_bulanan(frm);
     const angsuran = flt(frm.doc.pembayaran_angsuran_perbulan);
     const pertama  = flt(frm.doc.total_pembayaran_pertama);
     let   saldo    = saldo_awal_leasing(frm);
@@ -669,9 +678,12 @@ function generate_leasing_schedule(frm) {
         status_dibayar      : "Belum Dibayar"
     });
 
-    // Baris angsuran bulanan
+    // Baris angsuran bulanan di Tanggal Efektif + n bulan; kalau tanggal itu
+    // melewati Tanggal Berakhir, pakai Tanggal Berakhir.
     for (let i = 0; i < jumlah; i++) {
-        const tgl              = frappe.datetime.add_months(frm.doc.tanggal_efektif, i + 1);
+        const tgl_pola         = frappe.datetime.add_months(frm.doc.tanggal_efektif, i + 1).slice(0, 10);
+        const berakhir         = frm.doc.tanggal_berakhir;
+        const tgl              = berakhir && tgl_pola > berakhir ? berakhir : tgl_pola;
         const bunga            = 0;
         const pembayaran_pokok = angsuran + bunga;
         saldo                 -= pembayaran_pokok;

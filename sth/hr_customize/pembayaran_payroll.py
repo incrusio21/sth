@@ -45,6 +45,12 @@ URUTAN_TIPE = (TIPE_GAJI, TIPE_PPH21, TIPE_POTONGAN, TIPE_BPJS)
 TABEL_RINCIAN = "rincian_payroll"
 DOCTYPE_RINCIAN = "Payment Entry Payroll"
 
+# Tipe Transfer yang tagihannya ada di tabel rincian. Daftar BPJS diisi
+# sth.hr_customize.pembayaran_bpjs, THR dan Bonus sth.hr_customize.pembayaran_tunjangan.
+# FIELD_TUNJANGAN: Tipe Transfer, sama dengan nama doctype-nya, ke field Link di Payment Entry.
+FIELD_TUNJANGAN = {"Transaksi THR": "no_transaksi_thr", "Transaksi Bonus": "no_transaksi_bonus"}
+TIPE_TRANSFER_RINCIAN = ("Payroll Entry", "Daftar BPJS", *FIELD_TUNJANGAN)
+
 TOLERANSI = 0.005
 
 
@@ -437,6 +443,13 @@ def validate_pembayaran_payroll(pe):
 				frappe.format(t.sisa, {"fieldtype": "Currency"}),
 			))
 
+	pasang_total_rincian(pe, _("Payroll Entry"))
+
+
+def pasang_total_rincian(pe, nama):
+	"""Nilai Payment Entry = jumlah tabel rincian. nama: dokumen yang dibayar, untuk pesan."""
+	rows = pe.get(TABEL_RINCIAN) or []
+
 	# Rupiah ke Rupiah tidak punya selisih kurs. Baris selisih kurs lahir dari
 	# JS ERPNext waktu paid_amount dan received_amount sempat berbeda di tengah
 	# pengisian, dan kalau ikut tersimpan, add_deductions_gl_entries menjurnalnya
@@ -444,7 +457,7 @@ def validate_pembayaran_payroll(pe):
 	# yang dikredit bank persis jumlah rinciannya.
 	pe.set("deductions", [d for d in pe.get("deductions") or [] if not d.is_exchange_gain_loss])
 	if pe.deductions:
-		frappe.throw(_("Deduction tidak dipakai untuk pembayaran Payroll Entry; hapus barisnya dulu"))
+		frappe.throw(_("Deduction tidak dipakai untuk pembayaran {0}; hapus barisnya dulu").format(nama))
 
 	total = flt(sum(flt(d.amount) for d in rows), pe.precision("paid_amount"))
 	pe.difference_amount = 0
@@ -460,7 +473,7 @@ def tujuan_transfer(pe):
 
 	Kosong kalau tidak ada; rekening unit payroll yang dipakai.
 	"""
-	if pe.get("tipe_transfer") not in ("Payroll Entry", "Daftar BPJS"):
+	if pe.get("tipe_transfer") not in TIPE_TRANSFER_RINCIAN:
 		return "", ""
 
 	bank, rekening = {}, {}
@@ -473,8 +486,22 @@ def tujuan_transfer(pe):
 	return ", ".join(bank), ", ".join(rekening)
 
 
+def dokumen_tunjangan(pe):
+	"""Transaksi THR atau Transaksi Bonus yang dibayar Payment Entry ini, kalau ada."""
+	field = FIELD_TUNJANGAN.get(pe.get("tipe_transfer"))
+	return pe.get(field) if field else None
+
+
 def gl_pembayaran_payroll(pe):
-	"""Debit tiap baris rincian ke akun yang dikredit accrual."""
+	"""Debit tiap baris rincian ke akun yang dikredit accrual.
+
+	Pembayaran THR dan Bonus menunjuk dokumennya sebagai against voucher, supaya
+	hutangnya tertutup di payment ledger kalau akunnya berparty.
+	"""
+	against = {}
+	if dokumen := dokumen_tunjangan(pe):
+		against = {"against_voucher_type": pe.tipe_transfer, "against_voucher": dokumen}
+
 	return [
 		{
 			"account": row.account,
@@ -485,6 +512,7 @@ def gl_pembayaran_payroll(pe):
 			"debit_in_account_currency": flt(row.amount),
 			"debit_in_transaction_currency": flt(row.amount),
 			"cost_center": pe.cost_center,
+			**against,
 		}
 		for row in pe.get(TABEL_RINCIAN) or []
 		if flt(row.amount)

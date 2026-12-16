@@ -114,6 +114,7 @@
    "search_index": 1
   },
   {
+   "default": "Today",
    "fieldname": "posting_date",
    "fieldtype": "Date",
    "label": "Posting Date",
@@ -169,6 +170,7 @@
    "read_only": 1
   },
   {
+   "collapsible": 1,
    "fieldname": "accounting_dimensions_section",
    "fieldtype": "Section Break",
    "label": "Accounting Dimensions"
@@ -210,8 +212,8 @@
  "index_web_pages_for_search": 1,
  "is_submittable": 1,
  "links": [],
- "modified": "2026-02-20 14:16:51.085256",
- "modified_by": "Administrator",
+ "modified": "2026-12-15 13:53:39.039594",
+ "modified_by": "dasrezky@gmail.com",
  "module": "HR Customize",
  "name": "Transaksi Bonus",
  "naming_rule": "Expression (old style)",

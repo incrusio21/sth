@@ -1,11 +1,26 @@
 // Copyright (c) 2025, DAS and contributors
 // For license information, please see license.txt
 
-// frappe.ui.form.on("Setup THR", {
-// 	refresh(frm) {
-
-// 	},
-// });
+frappe.ui.form.on("Setup THR", {
+  refresh(frm) {
+    frm.set_query("unit", function () {
+      return {
+        filters: {
+          company: frm.doc.company,
+        },
+      };
+    });
+  },
+  company(frm) {
+    frm.set_query("unit", function () {
+      return {
+        filters: {
+          company: frm.doc.company,
+        },
+      };
+    });
+  }
+});
 
 frappe.ui.form.on("THR Setup Rule", {
   async table_thr_rules_add(frm, cdt, cdn) {

@@ -5,10 +5,10 @@ frappe.ui.form.off('Loan', "onload")
 frappe.ui.form.off('Loan', "loan_application")
 
 frappe.ui.form.on('Loan', {
-    onload: function (frm) {
-        if(frm.doc.loan_application){
-            loan_application_fields.forEach(field => { frm.set_df_property(field, 'read_only', 1); });
-        }
+	onload: function (frm) {
+		if (frm.doc.loan_application) {
+			loan_application_fields.forEach(field => { frm.set_df_property(field, 'read_only', 1); });
+		}
 
 		// Ignore Loan Security Assignment on cancel of loan
 		frm.ignore_doctypes_on_cancel_all = ["Loan Security Assignment", "Loan Repayment Schedule", "Sales Invoice",
@@ -32,7 +32,7 @@ frappe.ui.form.on('Loan', {
 			};
 		});
 
-		$.each(["penalty_income_account", "interest_income_account"], function(i, field) {
+		$.each(["penalty_income_account", "interest_income_account"], function (i, field) {
 			frm.set_query(field, function () {
 				return {
 					"filters": {
@@ -58,7 +58,7 @@ frappe.ui.form.on('Loan', {
 
 	},
 	loan_application: function (frm) {
-		if(frm.doc.loan_application){
+		if (frm.doc.loan_application) {
 			return frappe.call({
 				method: "lending.loan_management.doctype.loan.loan.get_loan_application",
 				args: {
@@ -68,10 +68,10 @@ frappe.ui.form.on('Loan', {
 					if (!r.exc && r.message) {
 						loan_application_fields.forEach(field => {
 							frm.set_df_property(field, 'read_only', 1);
-							frm.set_value(field, field == "monthly_repayment_amount" ? r.message["repayment_amount"]  : r.message[field]);
+							frm.set_value(field, field == "monthly_repayment_amount" ? r.message["repayment_amount"] : r.message[field]);
 						});
 						if (frm.doc.is_secured_loan) {
-							$.each(r.message.proposed_pledges, function(i, d) {
+							$.each(r.message.proposed_pledges, function (i, d) {
 								let row = frm.add_child("securities");
 								row.loan_security = d.loan_security;
 								row.qty = d.qty;
@@ -91,5 +91,50 @@ frappe.ui.form.on('Loan', {
 				frm.set_df_property(field, 'read_only', 0);
 			});
 		}
+	},
+	async applicant(frm) {
+		if (frm.doc.applicant_type == "Employee" && frm.doc.applicant) {
+			const employee = await frappe.db.get_value(
+				"Employee",
+				frm.doc.applicant,
+				["unit", "grade"]
+			);
+
+			await frm.set_value("unit", employee.message?.unit || "");
+			await frm.set_value("golongan", employee.message?.grade || "");
+
+			await fetchAccountAndSalaryAccount(frm);
+		} else {
+			frm.set_value("unit", "");
+			frm.set_value("golongan", "");
+		}
 	}
-})
+});
+
+async function fetchAccountAndSalaryAccount(frm) {
+	if (!frm.doc.unit) {
+		await frm.set_value({
+			subsidy_component: null,
+			against_subsidy_component: null,
+			monthly_subsidy_component: null
+		});
+		return;
+	}
+
+	const settings = await frappe.db.get_doc("Bonus and Allowance Settings");
+
+	const rows = (settings.loan_salary_component_settings || [])
+		.filter(row => row.unit === frm.doc.unit);
+
+	const match =
+		rows.find(row => frm.doc.golongan && row.golongan === frm.doc.golongan) ||
+		rows.find(row => !row.golongan);
+
+	await frm.set_value("subsidy_component", match ? match.subsidy_component : null);
+	await frm.set_value("against_subsidy_component", match ? match.against_subsidy_component : null);
+	await frm.set_value("monthly_subsidy_component", match ? match.monthly_subsidy_component : null);
+
+	if (!match) {
+		frappe.msgprint(__("Loan Salary Component untuk Unit {0} belum diatur.", [frm.doc.unit]));
+	}
+}

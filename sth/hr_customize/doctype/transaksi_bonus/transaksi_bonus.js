@@ -4,6 +4,13 @@
 frappe.ui.form.on("Transaksi Bonus", {
   async refresh(frm) {
     if (frm.doc.docstatus === 0 || frm.is_new()) {
+      frm.set_query("unit", function () {
+        return {
+          filters: {
+            company: frm.doc.company,
+          },
+        };
+      });
       cur_frm.toggle_display("get_employee_data", true);
     } else {
       cur_frm.toggle_display("get_employee_data", false);
@@ -36,21 +43,26 @@ frappe.ui.form.on("Transaksi Bonus", {
       });
     }
   },
+  company(frm) {
+    frm.set_query("unit", function () {
+      return {
+        filters: {
+          company: frm.doc.company,
+        },
+      };
+    });
+  },
   unit(frm) {
     fetchAccountAndSalaryAccount(frm);
   },
+  // Payment Entry baru mengisi rinciannya sendiri dari No Transaksi Bonus
+  // (sth.hr_customize.pembayaran_tunjangan).
   make_payment_entry(frm) {
-    let method = "sth.hr_customize.doctype.transaksi_bonus.transaksi_bonus.get_payment_entry";
-    return frappe.call({
-      method: method,
-      args: {
-        dt: frm.doc.doctype,
-        dn: frm.doc.name,
-      },
-      callback: function (r) {
-        var doclist = frappe.model.sync(r.message);
-        frappe.set_route("Form", doclist[0].doctype, doclist[0].name);
-      },
+    frappe.new_doc("Payment Entry", {
+      payment_type: "Internal Transfer",
+      company: frm.doc.company,
+      tipe_transfer: "Transaksi Bonus",
+      no_transaksi_bonus: frm.doc.name,
     });
   },
   async get_employee_data(frm) {
@@ -159,25 +171,56 @@ frappe.ui.form.on("Detail Transaksi Bonus", {
 });
 
 async function fetchAccountAndSalaryAccount(frm) {
+  if (!frm.doc.unit) {
+    await frm.set_value({
+      salary_account: null,
+      credit_to: null,
+      earning_bonus_component: null,
+      deduction_bonus_component: null
+    });
+    return;
+  }
+
   const unit = await frappe.db.get_doc("Unit", frm.doc.unit);
-  const salarySettings = await frappe.call({
-    method: "frappe.client.get",
-    args: {
-      doctype: "Bonus and Allowance Settings",
-      name: "Bonus and Allowance Settings"
-    }
-  });
 
   if (unit) {
-    frm.set_value("salary_account", unit.default_bonus_salary_account);
-    frm.set_value("credit_to", unit.default_bonus_account);
+    await frm.set_value("salary_account", unit.default_bonus_salary_account);
+    await frm.set_value("credit_to", unit.default_bonus_account);
   }
 
-  if (salarySettings.message) {
-    frm.set_value("earning_bonus_component", salarySettings.message.earning_bonus_component);
-    frm.set_value("deduction_bonus_component", salarySettings.message.deduction_bonus_component);
+  const { message: komponen } = await frappe.call({
+    method: "sth.hr_customize.doctype.bonus_and_allowance_settings.bonus_and_allowance_settings.get_salary_component_unit",
+    args: { jenis: "bonus", unit: frm.doc.unit, golongan: frm.doc.eg },
+  });
+
+  await frm.set_value("earning_bonus_component", komponen ? komponen.earning : null);
+  await frm.set_value("deduction_bonus_component", komponen ? komponen.deduction : null);
+
+  if (!komponen) {
+    frappe.msgprint(__("Bonus Salary Component untuk Unit {0} belum diatur.", [frm.doc.unit]));
   }
 }
+
+// async function fetchAccountAndSalaryAccount(frm) {
+//   const unit = await frappe.db.get_doc("Unit", frm.doc.unit);
+//   const salarySettings = await frappe.call({
+//     method: "frappe.client.get",
+//     args: {
+//       doctype: "Bonus and Allowance Settings",
+//       name: "Bonus and Allowance Settings"
+//     }
+//   });
+
+//   if (unit) {
+//     frm.set_value("salary_account", unit.default_bonus_salary_account);
+//     frm.set_value("credit_to", unit.default_bonus_account);
+//   }
+
+//   if (salarySettings.message) {
+//     frm.set_value("earning_bonus_component", salarySettings.message.earning_bonus_component);
+//     frm.set_value("deduction_bonus_component", salarySettings.message.deduction_bonus_component);
+//   }
+// }
 
 sth.plantation.TransaksiBonus = class TransaksiBonus extends sth.plantation.AccountsController {
   refresh() {

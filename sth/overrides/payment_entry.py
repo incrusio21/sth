@@ -14,8 +14,13 @@ from hrms.overrides.employee_payment_entry import (
 
 from sth.controllers.accounts_controller import update_voucher_outstanding
 from sth.hr_customize import get_payment_settings
-from sth.hr_customize.pembayaran_payroll import gl_pembayaran_payroll, validate_pembayaran_payroll
+from sth.hr_customize.pembayaran_payroll import (
+	TIPE_TRANSFER_RINCIAN,
+	gl_pembayaran_payroll,
+	validate_pembayaran_payroll,
+)
 from sth.hr_customize.pembayaran_bpjs import validate_pembayaran_daftar_bpjs
+from sth.hr_customize.pembayaran_tunjangan import update_outstanding_tunjangan, validate_pembayaran_tunjangan
 
 from erpnext.accounts.utils import (
 	cancel_exchange_gain_loss_journal,
@@ -154,6 +159,7 @@ class PaymentEntry(EmployeePaymentEntry):
 		self.validate_pengembalian_uang_muka_po()
 		validate_pembayaran_payroll(self)
 		validate_pembayaran_daftar_bpjs(self)
+		validate_pembayaran_tunjangan(self)
 		self.hitung_ulang_taxes()
 
 	def tolak_reference_pdo(self):
@@ -923,6 +929,7 @@ class PaymentEntry(EmployeePaymentEntry):
 		super().on_submit()
 		check_ref = 0
 		self.on_submit_pdo()
+		update_outstanding_tunjangan(self)
 		# for row in self.references:
 		# 	if row.reference_doctype == "Pengajuan Panen Kontanan":
 		# 		check_ref = 1
@@ -945,6 +952,7 @@ class PaymentEntry(EmployeePaymentEntry):
 
 	def on_cancel(self):
 		super().on_cancel()
+		update_outstanding_tunjangan(self)
 		check_ref = 0
 		# for row in self.references:
 		# 	if row.reference_doctype == "Pengajuan Panen Kontanan":
@@ -1220,8 +1228,8 @@ class PaymentEntry(EmployeePaymentEntry):
 					)
 				)
 
-			# Daftar BPJS memakai tabel rincian yang sama, lihat sth.hr_customize.pembayaran_bpjs
-			if self.tipe_transfer in ("Payroll Entry", "Daftar BPJS") and self.get("rincian_payroll"):
+			# Daftar BPJS, THR, dan Bonus memakai tabel rincian yang sama dengan Payroll Entry
+			if self.tipe_transfer in TIPE_TRANSFER_RINCIAN and self.get("rincian_payroll"):
 				for args in gl_pembayaran_payroll(self):
 					gl_entries.append(self.get_gl_dict(args, item=self))
 

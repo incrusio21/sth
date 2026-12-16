@@ -33,6 +33,7 @@
   "section_break_nlsf",
   "stock_awal_sebelum_adjustment",
   "adjustment",
+  "qty_retur",
   "stock_awal",
   "column_break_akrd",
   "pengiriman_cpo",
@@ -134,6 +135,13 @@
    "fieldtype": "Float",
    "in_preview": 1,
    "label": "Stock Akhir",
+   "precision": "0",
+   "read_only": 1
+  },
+  {
+   "fieldname": "qty_retur",
+   "fieldtype": "Float",
+   "label": "Qty Retur",
    "precision": "0",
    "read_only": 1
   },
@@ -528,7 +536,7 @@
   {
    "fieldname": "stock_awal_sebelum_adjustment",
    "fieldtype": "Float",
-   "label": "Stock Awal (Sebelum Adjustment)",
+   "label": "Stock Awal (Sebelum Adjustment dan Retur)",
    "precision": "0",
    "read_only": 1
   },
@@ -626,7 +634,7 @@
    "link_fieldname": "references"
   }
  ],
- "modified": "2026-09-29 14:08:00.700156",
+ "modified": "2026-12-15 20:00:00.000000",
  "modified_by": "Administrator",
  "module": "Mill",
  "name": "Sounding Stock CPO di BST",

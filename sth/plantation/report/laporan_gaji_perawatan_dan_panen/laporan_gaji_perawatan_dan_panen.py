@@ -904,6 +904,7 @@
 
 # 	return " AND " + " AND ".join(conditions) if conditions else ""
 
+# OLD
 import frappe
 from frappe import _
 from frappe.utils import add_days, cint, get_last_day, getdate
@@ -1447,3 +1448,4 @@ def get_panen_data(filters):
 		})
 
 	return data
+# OLD

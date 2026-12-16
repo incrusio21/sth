@@ -2,7 +2,7 @@
 # For license information, please see license.txt
 
 import frappe
-from frappe.utils import flt, nowdate, today, date_diff, getdate
+from frappe.utils import flt, today, date_diff, getdate
 import calendar
 
 from sth.controllers.accounts_controller import AccountsController
@@ -181,6 +181,20 @@ class TransaksiTHR(AccountsController):
 			if row.employee not in salary_map:
 				salary_map[row.employee] = row.base
 
+		# ambil designation_name sekaligus (hindari query di dalam loop)
+		designation_codes = list({e.designation for e in employees if e.designation})
+
+		designation_map = {}
+		if designation_codes:
+			designation_map = {
+				d.name: d.designation_name
+				for d in frappe.get_all(
+					"Designation",
+					filters={"name": ["in", designation_codes]},
+					fields=["name", "designation_name"],
+				)
+			}
+
 		# ambil 1 natura price
 		natura_price = frappe.get_value("Natura Price", {"company": self.company}, "harga_beras", order_by="valid_from desc") or 0
 		
@@ -256,6 +270,7 @@ class TransaksiTHR(AccountsController):
 			# build result
 			results.append({
 				**emp,
+				"designation_name": designation_map.get(emp.designation, ""),
 				"thr_rate": {
 					"gaji_pokok": gaji_pokok,
 					"umr": umr,
@@ -455,57 +470,3 @@ class TransaksiTHR(AccountsController):
 	# 				return thr_rule
 
 	# 	return None
-	
-@frappe.whitelist()
-def get_payment_entry(dt, dn, party_amount=None, bank_account=None, bank_amount=None):
-	doc = frappe.get_doc(dt, dn)
-
-	# party_account = get_party_account(doc)
-	# party_account_currency = get_account_currency(party_account)
-	payment_type = "Pay"
-	# grand_total, outstanding_amount = get_grand_total_and_outstanding_amount(
-	# 	doc, party_amount, party_account_currency
-	# )
-
-	# # bank or cash
-	# bank = get_bank_cash_account(doc, bank_account)
-	bank_account = frappe.get_doc("Bank Account", {"company": doc.company})
-	company = frappe.get_doc("Company", doc.company)
-	payment_settings = frappe.get_single("Payment Settings")
-
-	# paid_amount, received_amount = get_paid_amount_and_received_amount(
-	# 	doc, party_account_currency, bank, outstanding_amount, payment_type, bank_amount
-	# )
-
-	pe = frappe.new_doc("Payment Entry")
-	pe.payment_type = payment_type
-	pe.company = doc.company
-	pe.posting_date = nowdate()
-	pe.party_type = "Employee"
-	pe.internal_employee = 1
-	pe.unit = doc.unit
-	pe.party = payment_settings.internal_employee
-	pe.party_name = payment_settings.internal_employee
-	pe.bank_account = bank_account.name
-	pe.paid_from = bank_account.account
-	pe.paid_to = company.default_payable_account
-	pe.paid_amount = doc.grand_total
-	pe.received_amount = doc.grand_total
-	pe.total_allocated_amount = doc.grand_total
-
-	pe.append(
-		"references",
-		{
-			"reference_doctype": dt,
-			"reference_name": dn,
-			"total_amount": doc.grand_total,
-			"outstanding_amount": doc.grand_total,
-			"allocated_amount": doc.grand_total,
-		},
-	)
-
-	pe.setup_party_account_field()
-	pe.set_missing_values()
-	pe.set_missing_ref_details()
-
-	return pe

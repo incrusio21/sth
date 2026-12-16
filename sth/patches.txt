@@ -41,6 +41,7 @@ sth.patches.centang_tanpa_allocation_sakit
 sth.patches.perbaiki_status_attendance_leave_type
 sth.patches.cabut_gaji_pokok_dua_lapis_pkwt
 sth.patches.repost_jurnal_ppd
+sth.patches.centang_default_report_view
 # bersihkan_coa_stasiun_grup belum didaftarkan: akun penggantinya masih dipastikan
 # user, karena fallback COA Stasiun jatuh ke 7211001 GAJI (STAF) sedangkan yang
 # dipakai selama ini 7211002 UPAH (NON-STAF).
@@ -181,3 +182,10 @@ sth.patches.repost_jurnal_ppd
 # 2 Blok TBM Draft, TPH, Kemandoran, Gudang, divisi/kemandoran Employee, dan
 # kendaraan baru. Excel tidak di repo karena berisi NIK. Default-nya uji coba;
 # tulis dengan --kwargs "{'berkas': '/path/excel.xlsx', 'terapkan': 1}".
+# hitung_ulang_sounding_desember juga tidak didaftarkan: menghitung ulang Sounding
+# CPO dan Palm Kernel mulai 1 Desember 2026 berikut Stock Entry-nya dalam satu
+# transaksi. Default-nya uji coba; tulis dengan --kwargs "{'terapkan': 1}".
+# hitung_retur_sounding juga tidak didaftarkan: memindahkan retur dari Pengiriman
+# ke Stock Awal di Sounding CPO dan Palm Kernel mulai 1 Desember 2026; produksi dan
+# Stock Entry tidak disentuh. Jalankan sesudah migrate. Default-nya uji coba; tulis
+# dengan --kwargs "{'terapkan': 1}".
