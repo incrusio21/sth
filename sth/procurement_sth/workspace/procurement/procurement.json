@@ -247,10 +247,9 @@
    "is_query_report": 0,
    "label": "Request for Quotation",
    "link_count": 0,
-   "link_to": "Request For Quotation",
-   "link_type": "Report",
+   "link_to": "Request for Quotation",
+   "link_type": "DocType",
    "onboard": 0,
-   "report_ref_doctype": "Request for Quotation",
    "type": "Link"
   },
   {
@@ -259,9 +258,8 @@
    "label": "Supplier Quotation",
    "link_count": 0,
    "link_to": "Supplier Quotation",
-   "link_type": "Report",
+   "link_type": "DocType",
    "onboard": 0,
-   "report_ref_doctype": "Supplier Quotation",
    "type": "Link"
   },
   {
@@ -279,10 +277,8 @@
    "is_query_report": 0,
    "label": "PO & SO",
    "link_count": 0,
-   "link_to": "PO & SO",
-   "link_type": "Report",
+   "link_type": "DocType",
    "onboard": 0,
-   "report_ref_doctype": "Purchase Order",
    "type": "Link"
   },
   {
@@ -296,8 +292,8 @@
    "type": "Link"
   }
  ],
- "modified": "2026-10-02 16:59:49.293675",
- "modified_by": "Administrator",
+ "modified": "2026-12-16 15:02:46.521304",
+ "modified_by": "dasrezky@gmail.com",
  "module": "Procurement STH",
  "name": "Procurement",
  "number_cards": [],

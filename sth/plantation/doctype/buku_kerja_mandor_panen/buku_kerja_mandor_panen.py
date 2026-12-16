@@ -694,7 +694,7 @@ class BukuKerjaMandorPanen(BukuKerjaMandorController):
 		rows = frappe.get_all(
 			"Kegiatan Company",
 			filters={"parent": self.kegiatan, "company": self.company},
-			fields=["unit", "divisi", "blok","volume_basis", "rupiah_basis" "upah_brondolan", "premi_kontanan_basis"],
+			fields=["unit", "divisi", "blok","volume_basis", "rupiah_basis", "upah_brondolan", "premi_kontanan_basis"],
 			order_by="idx",
 		)
 
@@ -706,7 +706,7 @@ class BukuKerjaMandorPanen(BukuKerjaMandorController):
 		precision = frappe.get_precision(options, "amount")
 		max_qty = self.max_qty_fieldname.get(table_fieldname)
 
-		def kegiatan_depth(unit, divisi, blok):
+		def pick_by_priority(unit, divisi, blok):
 			values = (unit or "", divisi or "", blok or "")
 			for depth in range(len(values), -1, -1):
 				if not all(values[:depth]):
@@ -718,7 +718,7 @@ class BukuKerjaMandorPanen(BukuKerjaMandorController):
 			return {}
 		
 		for d in table_item:
-			kegiatan = kegiatan_depth(self.unit, self.divisi, d.blok)
+			kegiatan = pick_by_priority(self.unit, self.divisi, d.blok)
 			# update nilai rate atau qty sebelum perhitungan
 			d.qty = flt((d.bjr or 0) * d.jumlah_janjang)
 			d.rate = kegiatan.get("rupiah_basis")
@@ -770,7 +770,7 @@ class BukuKerjaMandorPanen(BukuKerjaMandorController):
 	def update_rate_or_qty_value(self, item, precision):
 		pass
 
-	def update_value_after_amount(self, item, kegiatan, precision):
+	def update_value_after_amount(self, item, precision):
 		# Hitung total brondolan
 		pass
 
