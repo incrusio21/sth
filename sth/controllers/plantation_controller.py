@@ -22,6 +22,7 @@ class PlantationController(AccountsController):
 
     def validate(self):
         self.calculate()
+
         super().validate()
 
     def fetch_kegiatan_data(self):
@@ -35,8 +36,9 @@ class PlantationController(AccountsController):
                 if self.get(fieldname) is None:
                     self.kegiatan_fetch_fieldname.append(fieldname)
 
+            
             if self.kegiatan_fetch_fieldname:
-                nilai = fetch_kegiatan_company(self.kegiatan, self.company, self.unit, self.kegiatan_fetch_fieldname)
+                nilai = fetch_kegiatan_company(self.kegiatan, self.company, self.unit, self.divisi, self.get("blok"), self.kegiatan_fetch_fieldname)
 
                 # tanpa baris Kegiatan Company tidak ada akun maupun tarifnya, jadi
                 # upah dan jurnalnya pasti salah. dulu ini lolos sampai self.update(None)
@@ -63,7 +65,7 @@ class PlantationController(AccountsController):
 
     def calculate(self):
         self.fetch_kegiatan_data()
-
+        
         self.calculate_item_table_values()
         self.calculate_grand_total()
 
@@ -148,24 +150,35 @@ class PlantationController(AccountsController):
 
 @frappe.whitelist()
 def fetch_kegiatan_company(kegiatan, company, unit=None, divisi=None, blok=None, fieldname=None):
-    # unit opsional: pemanggil yang belum mengirim unit langsung jatuh ke baris
-    # Kegiatan Company tanpa unit, bukan meledak karena argumen kurang
+    KEGIATAN_COMPANY_LEVELS = ("unit", "divisi", "blok")
+
+    # Prioritas: unit + divisi + blok -> unit + divisi -> unit -> tanpa unit
+
     if isinstance(fieldname, str):
-        fieldname = json.loads(fieldname)
+        try:
+            fieldname = json.loads(fieldname)
+        except ValueError:
+            pass  # nama field tunggal, bukan JSON
+    fields = [fieldname] if isinstance(fieldname, str) else (fieldname or ["name"])
 
-    kegiatan_company = None
-    if unit:
-        kegiatan_company = frappe.get_value("Kegiatan Company", {
-            "parent": kegiatan,
-            "company": company,
-            "unit": unit,
-        }, fieldname, as_dict=1)
+    rows = frappe.get_all(
+        "Kegiatan Company",
+        filters={"parent": kegiatan, "company": company},
+        fields=list(dict.fromkeys([*fields, *KEGIATAN_COMPANY_LEVELS])),
+        order_by="idx",
+    )
 
-    if not kegiatan_company:
-        kegiatan_company = frappe.get_value("Kegiatan Company", {
-                "parent": kegiatan,
-                "company": company,
-                "unit": ["is", "not set"],
-            }, fieldname, as_dict=1)
-        
-    return kegiatan_company
+    # index per kombinasi (unit, divisi, blok); kalau dobel, baris pertama yang dipakai
+    by_level = {}
+    for r in rows:
+        by_level.setdefault(tuple(r.get(f) or "" for f in KEGIATAN_COMPANY_LEVELS), r)
+
+    values = (unit or "", divisi or "", blok or "")
+    for depth in range(len(values), -1, -1):
+        if not all(values[:depth]):
+            continue
+        row = by_level.get(values[:depth] + ("",) * (len(values) - depth))
+        if row:
+            return frappe._dict({f: row.get(f) for f in fields})
+
+    return None

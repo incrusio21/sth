@@ -19,9 +19,9 @@ sth.plantation.TransactionController = class TransactionController extends sth.p
             sth.plantation.setup_doctype_ref(doctype)
         }
 
-        for (const fieldname of ["company", "kegiatan", "unit"]) {
+        for (const fieldname of ["company", "kegiatan", "unit", "divisi", "blok"]) {
 			frappe.ui.form.on(doctype, fieldname, function (frm) {
-                me.fetch_data_kegiatan(frm.doc.kegiatan, frm.doc.company, frm.doc.unit)
+                me.fetch_data_kegiatan(frm.doc.kegiatan, frm.doc.company, frm.doc.unit, frm.doc.divisi, frm.doc.blok)
 			});
 		}
     }
@@ -286,7 +286,7 @@ sth.plantation.TransactionController = class TransactionController extends sth.p
         })
     }
 
-    fetch_data_kegiatan(kegiatan, company, unit) {
+    fetch_data_kegiatan(kegiatan, company, unit, divisi, blok) {
         let me = this
         if (!me.kegiatan_fetch_fieldname) return
 
@@ -299,6 +299,8 @@ sth.plantation.TransactionController = class TransactionController extends sth.p
                     kegiatan: kegiatan,
                     company: company,
                     unit: unit,
+                    divisi: divisi,
+                    blok: blok,
                     fieldname: me.kegiatan_fetch_fieldname
                 },
                 callback: (data) => {
