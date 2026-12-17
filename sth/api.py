@@ -183,7 +183,7 @@ def get_table_data(args):
 	for r in komparasi_roles:
 		if r.role in user_roles:
 			permission = r.hak_akses
-			return
+			break
 
 	if not args.pr_sr or not permission:
 		return {
