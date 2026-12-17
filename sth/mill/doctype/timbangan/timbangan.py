@@ -4,7 +4,7 @@
 import frappe,copy,random
 from frappe.utils import add_days
 from frappe.model.document import Document
-from frappe.utils import get_datetime,flt,get_link_to_form,cint,cstr,now
+from frappe.utils import get_datetime,flt,get_link_to_form,cint,cstr,now,getdate,add_to_date,format_time
 from sth.mill.doctype.tbs_ledger_entry.tbs_ledger_entry import create_tbs_ledger,reverse_tbs_ledger,repost_qty_tbs
 from sth.mill.doctype.data_tbs.data_tbs import hitung_ulang_setelah_timbangan
 from sth.mill.rekap_sounding import hitung_ulang_setelah_timbangan as hitung_ulang_sounding_setelah_timbangan
@@ -933,6 +933,7 @@ class Timbangan(Document):
 		dn.posting_date = self.posting_date
 		if self.get("posting_time"):
 			dn.posting_time = self.posting_time
+		self.majukan_jam_dn_retur(dn)
 
 		dn.run_method("calculate_taxes_and_totals")
 		dn.insert()
@@ -949,6 +950,38 @@ class Timbangan(Document):
 			msg=_("Delivery Note Return {0} atas {1} has been created and submitted").format(dn.name, self.delivery_note_asal),
 			title=_("Delivery Note Return Created"),
 			indicator="green"
+		)
+
+	def majukan_jam_dn_retur(self, dn):
+		"""Jam DN Return dimajukan ke 1 detik setelah DN asal kalau di tanggal yang
+		sama jamnya lebih awal, karena ERPNext menolak retur yang mendahului DN-nya.
+
+		Jam timbangannya sendiri tidak diubah. Beda tanggal dibiarkan ditolak: itu
+		salah tanggal atau salah pilih DN, bukan selisih jam.
+		"""
+		asal = frappe.db.get_value(
+			"Delivery Note", self.delivery_note_asal, ["posting_date", "posting_time"], as_dict=True
+		)
+		if getdate(dn.posting_date) != getdate(asal.posting_date):
+			return
+
+		waktu_asal = get_datetime(f"{asal.posting_date} {asal.posting_time or '00:00:00'}")
+		if get_datetime(f"{dn.posting_date} {dn.posting_time or '00:00:00'}") >= waktu_asal:
+			return
+
+		waktu_baru = add_to_date(waktu_asal, seconds=1)
+		# DN asal di detik terakhir hari itu: jamnya disamakan supaya tidak pindah tanggal
+		if waktu_baru.date() != waktu_asal.date():
+			waktu_baru = waktu_asal
+
+		jam_lama = dn.posting_time
+		dn.posting_time = waktu_baru.strftime("%H:%M:%S.%f")
+		frappe.msgprint(
+			_("Jam DN Return dimajukan dari {0} ke {1} karena lebih awal dari {2}.").format(
+				format_time(jam_lama), format_time(dn.posting_time), frappe.bold(self.delivery_note_asal)
+			),
+			title=_("Jam Retur Disesuaikan"),
+			indicator="orange",
 		)
 
 	def cancel_delivery_note_retur(self):
