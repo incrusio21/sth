@@ -280,7 +280,7 @@ class BukuKerjaMandorPanen(BukuKerjaMandorController):
 			"jumlah_janjang", "qty_brondolan", "brondolan_amount", "denda", "kontanan_amount"
 		])
 
-		self.kegiatan_fetch_fieldname.extend(["upah_brondolan", "premi_kontanan_basis"])
+		# self.kegiatan_fetch_fieldname.extend(["upah_brondolan", "premi_kontanan_basis"])
 
 		self.payment_log_updater.extend([
 			{
@@ -395,7 +395,7 @@ class BukuKerjaMandorPanen(BukuKerjaMandorController):
 		self.reset_automated_data()
 		
 		super().validate()
-	
+
 	def isi_cost_center(self):
 		self.cost_center = "{} - {}".format(frappe.get_doc("Blok",self.hasil_kerja[0].blok).deskripsi, frappe.get_doc("Company",self.company).abbr)
 
@@ -686,36 +686,93 @@ class BukuKerjaMandorPanen(BukuKerjaMandorController):
 				continue
 
 			rpb.save()
+
+	def calculate_item_values(self, options, table_fieldname):
+		total = { f: 0 for f in self.fieldname_total}
+		table_item = self.get(table_fieldname)
+
+		rows = frappe.get_all(
+			"Kegiatan Company",
+			filters={"parent": self.kegiatan, "company": self.company},
+			fields=["unit", "divisi", "blok","volume_basis", "rupiah_basis" "upah_brondolan", "premi_kontanan_basis"],
+			order_by="idx",
+		)
+
+		kegiatan_details = {}
+		for r in rows:
+			kegiatan_details.setdefault(tuple(r.get(f) or "" for f in ("unit", "divisi", "blok")), r)
+
+		# set precision setiap table agar pembulatan untuk menghidari selesih grand total akibat floating-point precision
+		precision = frappe.get_precision(options, "amount")
+		max_qty = self.max_qty_fieldname.get(table_fieldname)
+
+		def kegiatan_depth(unit, divisi, blok):
+			values = (unit or "", divisi or "", blok or "")
+			for depth in range(len(values), -1, -1):
+				if not all(values[:depth]):
+					continue
+				row = kegiatan_details.get(values[:depth] + ("",) * (len(values) - depth))
+				if row:
+					return row
+
+			return {}
 		
+		for d in table_item:
+			kegiatan = kegiatan_depth(self.unit, self.divisi, d.blok)
+			# update nilai rate atau qty sebelum perhitungan
+			d.qty = flt((d.bjr or 0) * d.jumlah_janjang)
+			d.rate = kegiatan.get("rupiah_basis")
+			d.brondolan = flt(kegiatan.get("upah_brondolan"))
+			d.status = "Pending" if not d.bjr else "Approved"
+	
+			if not self.manual_hk:
+				# Kegiatan tanpa volume basis dianggap 1 supaya tidak membagi nol
+				d.hari_kerja = min(flt(d.qty / (flt(kegiatan.get("volume_basis")) or 1)), 1)
+
+			# self.update_rate_or_qty_value(d, kegiatan, precision)
+
+			if hasattr(self, "custom_amount_value"):
+				self.custom_amount_value(d, precision)
+			else:
+				qty = self.get(max_qty)  if max_qty and d.qty > self.get(max_qty) else d.qty
+				d.amount = flt((d.rate or 0) * qty, precision)
+
+			# update nilai setelah menghitung amount
+			# self.update_value_after_amount(d, kegiatan, precision)
+			d.brondolan_amount = flt(d.brondolan * flt(d.qty_brondolan), precision)
+			d.kontanan_amount = flt(d.qty * flt(kegiatan.get("premi_kontanan_basis")), precision) if self.is_kontanan else 0
+	
+			# Perhitungan denda
+			factors = [ 
+				"buah_tidak_dipanen", "buah_mentah_disimpan", "buah_mentah_ditinggal",
+				"brondolan_tinggal", "pelepah_tidak_disusun","tangkai_panjang",
+				"buah_tidak_disusun", "pelepah_sengkleh"
+			]
+	
+			# Hitung total denda dengan menjumlahkan rate * nilai item
+			d.denda = sum(flt(d.get(field)) * flt(self.get(f"{field}_rate")) for field in factors)
+	
+			d.sub_total = flt(d.amount + d.brondolan_amount + d.kontanan_amount, precision)
+
+			for f in self.fieldname_total:
+				if d.get(f):
+					total[f] += frappe.utils.flt(d.get(f))
+
+		for total_field in self.fieldname_total:
+			fieldname = f"{table_fieldname}_{total_field}"
+			if not self.meta.has_field(fieldname):
+				continue
+			
+			self.set(fieldname, flt(total[total_field], self.precision(fieldname)))
+
+		self.after_calculate_item_values(table_fieldname, options, total)
+
 	def update_rate_or_qty_value(self, item, precision):
-		if item.parentfield != "hasil_kerja":
-			return
-		
-		item.qty = flt((item.bjr or 0) * item.jumlah_janjang)
-		item.rate = self.rupiah_basis
-		item.brondolan = flt(self.upah_brondolan)
-		item.status = "Pending" if not item.bjr else "Approved"
+		pass
 
-		if not self.manual_hk:
-			# Kegiatan tanpa volume basis dianggap 1 supaya tidak membagi nol
-			item.hari_kerja = min(flt(item.qty / (flt(self.volume_basis) or 1)), 1)
-
-	def update_value_after_amount(self, item, precision):
+	def update_value_after_amount(self, item, kegiatan, precision):
 		# Hitung total brondolan
-		item.brondolan_amount = flt(item.brondolan * flt(item.qty_brondolan), precision)
-		item.kontanan_amount = flt(item.qty * flt(self.premi_kontanan_basis), precision) if self.is_kontanan else 0
-
-		# Perhitungan denda
-		factors = [ 
-			"buah_tidak_dipanen", "buah_mentah_disimpan", "buah_mentah_ditinggal",
-			"brondolan_tinggal", "pelepah_tidak_disusun","tangkai_panjang",
-			"buah_tidak_disusun", "pelepah_sengkleh"
-		]
-
-		# Hitung total denda dengan menjumlahkan rate * nilai item
-		item.denda = sum(flt(item.get(field)) * flt(self.get(f"{field}_rate")) for field in factors)
-
-		item.sub_total = flt(item.amount + item.brondolan_amount + item.kontanan_amount, precision)
+		pass
 
 	def after_calculate_grand_total(self):
 		self.grand_total -= self.hasil_kerja_denda 

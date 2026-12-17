@@ -32,7 +32,7 @@ class BukuKerjaMandorController(PlantationController):
 			"hari_kerja", "qty"
 		])
         
-        self.kegiatan_fetch_fieldname = ["account as kegiatan_account", "volume_basis", "rupiah_basis"]
+        self.kegiatan_fetch_fieldname = ["account as kegiatan_account"]
         
         self.payment_log_updater = [
             {
@@ -61,6 +61,7 @@ class BukuKerjaMandorController(PlantationController):
         # self.get_rencana_kerja_harian()
         # self.validate_previous_document()
         self.get_employee_payment_account()
+
         super().validate()
         
         # self.validate_emp_hari_kerja()

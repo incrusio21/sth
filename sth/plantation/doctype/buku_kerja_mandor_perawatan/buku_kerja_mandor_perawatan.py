@@ -152,7 +152,7 @@ class BukuKerjaMandorPerawatan(BukuKerjaMandorController):
 		
 		self.fieldname_total.extend(["premi_amount"])
 
-		self.kegiatan_fetch_fieldname.extend(["min_basis_premi", "rupiah_premi"])
+		self.kegiatan_fetch_fieldname.extend(["volume_basis", "rupiah_basis", "min_basis_premi", "rupiah_premi"])
 
 		self.payment_log_updater.extend([
 			{
@@ -246,7 +246,7 @@ class BukuKerjaMandorPerawatan(BukuKerjaMandorController):
 
 		self.validate_hasil_kerja_harian()
 		super().validate()
-
+	
 	def tambah_hasil_kerja_setelah_submit(self, baris_baru):
 		"""Sisipkan baris hasil kerja ke dokumen yang sudah disubmit.
 

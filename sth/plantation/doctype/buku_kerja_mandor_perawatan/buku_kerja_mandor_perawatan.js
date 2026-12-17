@@ -58,7 +58,7 @@ sth.plantation.BukuKerjaMandorPerawatan = class BukuKerjaMandorPerawatan extends
         this.kegiatan_fetch_fieldname.push("min_basis_premi", "rupiah_premi")
         
         this.get_data_rkh_field.push("batch")
-        this.hasil_kerja_update_field.push("have_premi", "min_basis_premi", "rupiah_premi")
+        this.hasil_kerja_update_field.push("volume_basis", "rupiah_basis", "have_premi", "min_basis_premi", "rupiah_premi")
 
         this.setup_bkm(doc)
     }
