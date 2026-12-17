@@ -175,17 +175,33 @@ def get_doc_ignore_perm(doctype, name):
 @frappe.whitelist()
 def get_table_data(args):
 	args = frappe._dict(json.loads(args) or '{}')
-	if not args.pr_sr:
+	user_roles = frappe.get_all('Has Role',{'parent': frappe.session.user },['role'],pluck='role')
+	komparasi_roles = frappe.db.get_all("Role Komparasi",{"parent":"Procurement Settings"},["role","hak_akses"])
+
+	permission = None
+
+	for r in komparasi_roles:
+		if r.role in user_roles:
+			permission = r.hak_akses
+			return
+
+	if not args.pr_sr or not permission:
 		return {
 			"suppliers": [],
 			"data": [],
 		}
 
+
 	active_items = frappe.db.get_all("Material Request Item",{"parent": args.pr_sr, "item_status": ["!=","Rejected"] }, ["item_code"], pluck="item_code")
 	active_items = [ f"'{d}'" for d in active_items ]
 	active_items = ",".join(active_items)
 
-	where_clause = f"WHERE sq.workflow_state NOT IN ('Approved','Closed') AND (sqi.material_request = %(pr_sr)s or sq.custom_material_request = %(pr_sr)s) AND sqi.item_code in ({active_items})"
+	workflow_state_condition = "sq.workflow_state NOT IN ('Approved','Closed')"
+	if permission != "All":
+		workflow_state_condition = f"sq.workflow_state = '{permission}'"
+	
+
+	where_clause = f"WHERE {workflow_state_condition} AND (sqi.material_request = %(pr_sr)s or sq.custom_material_request = %(pr_sr)s) AND sqi.item_code in ({active_items})"
 	filters = {"pr_sr":args.pr_sr}
 	
 	pr_sr_items = frappe.db.get_all("Material Request Item",{'parent':args.pr_sr},'item_code',order_by="idx",pluck='item_code')
@@ -363,7 +379,7 @@ def comparasion_create_sq(pr_sr,items):
 
 @frappe.whitelist()
 def get_allowed_roles():
-	return frappe.db.get_all("Has Role",{"parent":"Procurement Settings"},"role",pluck="role")
+	return frappe.db.get_all("Role Komparasi",{"parent":"Procurement Settings","hak_akses": ['not in',['Draft']]},"role",pluck="role")
 
 def debug_create_po():
 	pr_sr = "MAT-MR-2025-00006"

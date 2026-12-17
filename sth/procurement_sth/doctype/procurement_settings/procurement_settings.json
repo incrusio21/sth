@@ -196,7 +196,7 @@
    "fieldname": "setting_role_komparasi",
    "fieldtype": "Table",
    "label": "Setting Role Komparasi",
-   "options": "Has Role"
+   "options": "Role Komparasi"
   },
   {
    "fieldname": "ongkos_angkut_transportir_tab",
@@ -227,7 +227,7 @@
  "index_web_pages_for_search": 1,
  "issingle": 1,
  "links": [],
- "modified": "2026-12-07 13:52:52.659868",
+ "modified": "2026-12-17 14:04:29.519641",
  "modified_by": "Administrator",
  "module": "Procurement STH",
  "name": "Procurement Settings",
