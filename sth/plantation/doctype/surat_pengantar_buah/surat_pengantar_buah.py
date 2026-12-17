@@ -320,9 +320,37 @@ def _insert_spb(args, catch_duplicate=False):
 	frappe.db.sql(f"savepoint {save_point}")
 	try:
 		return _insert()
-	except (frappe.UniqueValidationError, frappe.DuplicateEntryError):
+	except frappe.UniqueValidationError:
 		frappe.db.sql(f"rollback to savepoint {save_point}")
 		return None
+	except frappe.DuplicateEntryError as e:
+		frappe.db.sql(f"rollback to savepoint {save_point}")
+		_tolak_nomor_spb_bentrok(args, e)
+		return None
+
+def _tolak_nomor_spb_bentrok(args, error):
+	"""Sebut penyebabnya kalau yang kembar nomor dokumennya, bukan trans_no.
+
+	Itu terjadi saat counter di tabSeries tertinggal dari nomor SPB yang sudah
+	ada. Di site yang autoname-nya format:SPB-{#####}, counternya bernama kosong
+	('') dan dipakai bersama doctype format lain, bukan 'SPB-'.
+
+	Kenaikan counter ikut di-rollback, jadi kirim ulang mendapat nomor yang sama
+	lagi sampai ada dokumen lain yang memajukan counter itu.
+	"""
+	doctype, nomor = (*error.args, None, None)[:2]
+	trans_no = cstr(args.get("trans_no")).strip()
+
+	# trans_no-nya ternyata sudah ada: biarkan pemanggil masuk ke jalur update.
+	if doctype != "Surat Pengantar Buah" or _get_spb_by_trans_no(trans_no):
+		return
+
+	frappe.throw(
+		f"SPB untuk Trans No {trans_no} gagal dibuat karena nomor dokumen {nomor} sudah dipakai SPB lain. "
+		"Counter penomoran dokumen (tabSeries) tertinggal dari nomor yang sudah ada. "
+		"Samakan counternya dulu, lalu kirim ulang.",
+		title="Nomor SPB Bentrok",
+	)
 
 # Field yang tidak boleh ikut ditimpa args saat memperbarui SPB draft: identitas
 # dokumen, penanda transaksi, dan detail yang punya jalur pembaruannya sendiri.
