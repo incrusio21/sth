@@ -34,14 +34,28 @@ def get_kegiatan_accounts(kegiatan: str, company: str) -> list[str]:
 	utuhnya (frappe.client.get) ditolak bila ada satu saja baris milik company di luar User
 	Permission user, jadi di sini hanya baris milik company yang diminta yang dibaca.
 	"""
-	if not (frappe.has_permission("Kegiatan", "select") or frappe.has_permission("Kegiatan", "read")):
-		frappe.throw(_("Anda tidak memiliki akses ke Kegiatan"), frappe.PermissionError)
+	return _get_company_accounts("Kegiatan", "Kegiatan Company", kegiatan, company)
+
+
+@frappe.whitelist()
+def get_station_accounts(stasiun: str, company: str) -> list[str]:
+	"""Account induk yang dikonfigurasi pada Station Master untuk satu company.
+
+	Alasannya sama dengan get_kegiatan_accounts: satu stasiun berisi baris banyak company dan unit.
+	"""
+	return _get_company_accounts("Station Master", "Station Procurement Settings", stasiun, company)
+
+
+def _get_company_accounts(doctype: str, child_doctype: str, name: str, company: str) -> list[str]:
+	"""Ambil account satu company dari tabel anak; izin dicek di tingkat role, bukan per dokumen."""
+	if not (frappe.has_permission(doctype, "select") or frappe.has_permission(doctype, "read")):
+		frappe.throw(_("Anda tidak memiliki akses ke {0}").format(_(doctype)), frappe.PermissionError)
 
 	return frappe.get_all(
-		"Kegiatan Company",
+		child_doctype,
 		filters={
-			"parent": kegiatan,
-			"parenttype": "Kegiatan",
+			"parent": name,
+			"parenttype": doctype,
 			"company": company,
 			"account": ["is", "set"],
 		},
