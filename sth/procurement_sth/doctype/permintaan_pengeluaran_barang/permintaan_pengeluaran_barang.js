@@ -218,26 +218,25 @@ function apply_account_filter_by_prefix(frm, cdt, cdn, prefix) {
 // ─── Helper: filter dari Kegiatan.items.account ───────────────────────────────
 function apply_account_filter_from_kegiatan(frm, cdt, cdn) {
     const row = locals[cdt][cdn];
+    const company = frm.doc.pt_pemilik_barang;
 
-    if (!row.kegiatan) {
+    if (!row.kegiatan || !company) {
         _row_account_filters[cdn] = { filters: { is_group: 0, company: frm.doc.company } };
         // frappe.model.set_value(cdt, cdn, "account", null);
         return;
     }
 
     frappe.call({
-        method: "frappe.client.get",
-        args: { doctype: "Kegiatan", name: row.kegiatan },
+        // Jangan frappe.client.get: Kegiatan berisi baris banyak company, jadi ditolak User Permission.
+        method: "sth.procurement_sth.utils.get_kegiatan_accounts",
+        args: { kegiatan: row.kegiatan, company },
         callback(r) {
-            if (!r.message) {
-                frappe.msgprint({ title: __("Error"), message: __("Data Kegiatan tidak ditemukan: ") + row.kegiatan, indicator: "red" });
-                return;
-            }
-
-            const valid_accounts = [...new Set((r.message.items || []).map((i) => i.account).filter(Boolean))];
+            const valid_accounts = r.message || [];
 
             if (!valid_accounts.length) {
-                frappe.msgprint({ title: __("Perhatian"), message: __("Tidak ada <b>Account</b> yang dikonfigurasi pada Kegiatan <b>") + row.kegiatan + "</b>.", indicator: "orange" });
+                // Kembali ke filter bawaan (semua account milik company), tanpa memblokir user.
+                delete _row_account_filters[cdn];
+                frappe.show_alert({ message: __("Tidak ada <b>Account</b> yang dikonfigurasi pada Kegiatan <b>") + row.kegiatan + __("</b> untuk <b>") + company + "</b>.", indicator: "orange" });
                 return;
             }
 
