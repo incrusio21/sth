@@ -199,51 +199,7 @@ function apply_account_filter_from_kegiatan(frm, cdt, cdn) {
 }
 
 
-// ─── Helper: filter dari Procurement Settings > Sub Unit Traksi (TRAKSI) ─────
-function apply_account_filter_from_traksi_settings(frm, cdt, cdn) {
-	frappe.call({
-		method: "frappe.client.get",
-		args: { doctype: "Procurement Settings", name: "Procurement Settings" },
-		callback(r) {
-			if (!r.message) {
-				frappe.msgprint({ title: __("Error"), message: __("Procurement Settings tidak ditemukan."), indicator: "red" });
-				return;
-			}
-
-			const traksi_rows = (r.message.sub_unit_traksi_procurement_settings || []);
-			if (!traksi_rows.length) {
-				frappe.msgprint({ title: __("Perhatian"), message: __("Tidak ada konfigurasi <b>Sub Unit Traksi</b> di Procurement Settings."), indicator: "orange" });
-				return;
-			}
-
-			const company = frm.doc.pt_pemilik_barang;
-			const filtered = company
-				? traksi_rows.filter((r) => r.company === company)
-				: traksi_rows;
-
-			if (!filtered.length) {
-				frappe.msgprint({ title: __("Perhatian"), message: __("Tidak ada <b>Account</b> untuk company <b>") + company + __("</b> di Sub Unit Traksi Procurement Settings."), indicator: "orange" });
-				return;
-			}
-
-			const valid_accounts = [...new Set(filtered.map((r) => r.account).filter(Boolean))];
-			if (!valid_accounts.length) {
-				frappe.msgprint({ title: __("Perhatian"), message: __("Tidak ada <b>Account</b> yang dikonfigurasi di Sub Unit Traksi Procurement Settings."), indicator: "orange" });
-				return;
-			}
-
-			_row_account_filters[cdn] = {
-				filters: { name: ["in", valid_accounts], is_group: 0 },
-			};
-			frappe.model.set_value(cdt, cdn, "account", valid_accounts[0]);
-			frappe.show_alert({ message: __("Filter <b>Account</b> diperbarui dari Sub Unit Traksi Procurement Settings."), indicator: "green" });
-		},
-	});
-}
-
-
-
-// ─── Helper: filter dari Procurement Settings > Sub Unit Traksi (TRAKSI) ─────
+// ─── Helper: account dari Kelompok Barang (TRAKSI) ───────────────────────────
 function apply_account_filter_from_traksi_settings(frm, cdt, cdn) {
     const row = locals[cdt][cdn];
 

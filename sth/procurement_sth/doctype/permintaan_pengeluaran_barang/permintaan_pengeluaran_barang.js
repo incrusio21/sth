@@ -253,41 +253,30 @@ function apply_account_filter_from_kegiatan(frm, cdt, cdn) {
 // ─── Helper: filter dari Station Master (MILL) ────────────────────────────────
 function apply_account_filter_from_station(frm, cdt, cdn) {
     const row = locals[cdt][cdn];
+    const company = frm.doc.pt_pemilik_barang;
+
+    // Tanpa company belum ada account yang bisa ditentukan; dihitung ulang saat pt_pemilik_barang diisi.
+    if (!company) {
+        delete _row_account_filters[cdn];
+        return;
+    }
 
     frappe.call({
-        method: "frappe.client.get",
-        args: { doctype: "Station Master", name: row.stasiun },
+        // Jangan frappe.client.get: Station Master berisi baris banyak company & unit, jadi ditolak User Permission.
+        method: "sth.procurement_sth.utils.get_station_accounts",
+        args: { stasiun: row.stasiun, company },
         callback(r) {
-            if (!r.message) {
-                frappe.msgprint({ title: __("Error"), message: __("Data Station Master tidak ditemukan untuk stasiun: ") + row.stasiun, indicator: "red" });
-                return;
-            }
-
-            const procurement_settings = r.message.station_procurement_settings || [];
-            if (!procurement_settings.length) {
-                frappe.msgprint({ title: __("Perhatian"), message: __("Tidak ada <b>Station Procurement Settings</b> pada stasiun <b>") + row.stasiun + "</b>.", indicator: "orange" });
-                return;
-            }
-
-            const valid_companies = [...new Set(procurement_settings.map((s) => s.company).filter(Boolean))];
-            const valid_accounts = [...new Set(procurement_settings.map((s) => s.account).filter(Boolean))];
+            const valid_accounts = r.message || [];
 
             if (!valid_accounts.length) {
-                frappe.msgprint({ title: __("Perhatian"), message: __("Tidak ada <b>Account</b> di Station Procurement Settings stasiun <b>") + row.stasiun + "</b>.", indicator: "orange" });
+                // Kembali ke filter bawaan (semua account milik company), tanpa memblokir user.
+                delete _row_account_filters[cdn];
+                frappe.show_alert({ message: __("Tidak ada <b>Account</b> di Station Procurement Settings stasiun <b>") + row.stasiun + __("</b> untuk <b>") + company + "</b>.", indicator: "orange" });
                 return;
-            }
-
-            let company_filter = valid_companies;
-            if (frm.doc.pt_pemilik_barang) {
-                if (valid_companies.includes(frm.doc.pt_pemilik_barang)) {
-                    company_filter = [frm.doc.pt_pemilik_barang];
-                } else {
-                    frappe.msgprint({ title: __("Perhatian"), message: __("PT Pemilik Barang <b>") + frm.doc.pt_pemilik_barang + __("</b> tidak terdaftar di Station Procurement Settings stasiun <b>") + row.stasiun + "</b>.", indicator: "orange" });
-                }
             }
 
             _row_account_filters[cdn] = {
-                filters: { company: ["in", company_filter], parent_account: ["in", valid_accounts], is_group: 0 },
+                filters: { company, parent_account: ["in", valid_accounts], is_group: 0 },
             };
             // frappe.model.set_value(cdt, cdn, "account", null);
             frappe.show_alert({ message: __("Filter <b>Account</b> diperbarui dari stasiun <b>") + row.stasiun + "</b>.", indicator: "green" });
