@@ -40,13 +40,10 @@ def validate_duplicate_supplier2(doc,method=None):
 
 def validate_duplicate_supplier(doc,method=None):
     material_requests = [ d.material_request for d in doc.items ]
+    
     if not material_requests or getattr(doc,"from_comparasion",None): return
     
-    map_by_pr_sr = defaultdict(lambda: {
-        "suppliers": [],
-        "items": []
-    })
-
+    map_by_pr_sr = defaultdict(lambda: defaultdict(list))
 
     fields = "di.item_code ,di.material_request"
 
@@ -82,33 +79,30 @@ def validate_duplicate_supplier(doc,method=None):
 
 
     for row in data:
-        if row.supplier not in map_by_pr_sr[row.material_request]["suppliers"]:
-            map_by_pr_sr[row.material_request]["suppliers"].append(row.supplier)
-
-        if row.item_code not in map_by_pr_sr[row.material_request]["items"]:
-            map_by_pr_sr[row.material_request]["items"].append(row.item_code)
-
+        map_by_pr_sr[row.material_request][row.supplier].append(row.item_code)
 
     
     print(map_by_pr_sr)    
 
     for row in doc.items:
-        exists_suppliers = set()
+        duplicate = False
 
         if doc.doctype == "Supplier Quotation":
-            if doc.supplier in map_by_pr_sr[row.material_request]["suppliers"]: 
-                exists_suppliers.add(doc.supplier)
+            exist_item =  map_by_pr_sr[row.material_request][doc.supplier]
+            
+            if row.item_code in exist_item:
+                duplicate = True
+
         elif doc.doctype == "Request for Quotation":
             for d in doc.suppliers:
-                if d.supplier in map_by_pr_sr[row.material_request]["suppliers"]: 
-                    exists_suppliers.add(d.supplier)
+                exist_item =  map_by_pr_sr[row.material_request][d.supplier]
+                
+                if row.item_code in exist_item:
+                    duplicate = True
+                
+        if duplicate:
+            frappe.throw(f"Items {','.join(row.item_code)} has duplicate suppliers ")
 
-        if row.item_code in map_by_pr_sr[row.material_request]["items"] and exists_suppliers:
-            frappe.throw(f"Items {','.join(exists_suppliers)} duplicate suppliers")
-
-
-    # if exists_items and exists_suppliers:
-    #     frappe.throw(f"Items {','.join(exists_items)} duplicate suppliers")
 
 
 @frappe.whitelist()
