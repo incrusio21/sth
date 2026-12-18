@@ -347,7 +347,7 @@ class SupplierComparasion {
 				columns: [
 					{ title: "Merek", field: `${initials}_merk`, headerSort: false, minWidth: 120, headerHozAlign: "center", },
 					{ title: "Negara<br> Buatan", field: `${initials}_country`, headerSort: false, minWidth: 120, headerHozAlign: "center", },
-					{ title: "Spesifikasi <br>(Tipe/Model/Ukuran)", field: `${initials}_spesifikasi`, headerSort: false, minWidth: 220, headerHozAlign: "center", formatter: "html" },
+					{ title: "Spesifikasi <br>(Tipe/Model/Ukuran)", field: `${initials}_spesifikasi`, headerSort: false, minWidth: 220, maxWidth: 500, headerHozAlign: "center", formatter: "html" },
 					{ title: "Jumlah", field: `${initials}_jumlah`, headerSort: false, headerHozAlign: "center", },
 					{ title: "Harga", field: `${initials}_harga`, formatter: "money", headerSort: false, headerHozAlign: "center", },
 					{ title: "Sub <br> Total", field: `${initials}_sub_total`, formatter: "money", headerSort: false, headerHozAlign: "center", },
