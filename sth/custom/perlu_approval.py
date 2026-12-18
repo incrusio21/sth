@@ -30,8 +30,9 @@ def isi_document_type_number_card(doc, method=None):
 def get_jumlah_perlu_approval(filters=None):
 	"""Method Number Card tipe Custom. Filter card (filters_config) berisi
 	`doctype`; klik card membuka list doctype itu berisi dokumen yang sama."""
-	filters = frappe.parse_json(filters) or {}
-	doctype = filters.get("doctype")
+	# card yang belum di-Set Filters mengirim filters kosong ("" / "null")
+	filters = (frappe.parse_json(filters) if filters else None) or {}
+	doctype = filters.get("doctype") if isinstance(filters, dict) else None
 	if not doctype:
 		frappe.throw(_("Filter DocType wajib diisi di Number Card"))
 
