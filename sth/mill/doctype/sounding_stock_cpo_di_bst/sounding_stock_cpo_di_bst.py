@@ -36,6 +36,7 @@ class SoundingStockCPOdiBST(Document):
 			frappe.throw(f"Silahkan set default gudang product untuk unit {self.unit}")
 
 		set_rata_rata_rendemen_bulanan(self)
+		self.validate_liter_manual()
 		self.calculate_totals()
 		
 	def before_submit(self):
@@ -52,6 +53,21 @@ class SoundingStockCPOdiBST(Document):
 	def on_trash(self):
 		self.delete_ste()
 		
+	def validate_liter_manual(self):
+		"""Liter manual (tombol Hitung Manual) hanya sah kalau ketiga titik sounding BST-nya 0.
+
+		JS mengosongkan centangnya begitu rata-rata titik berubah, tapi dokumen
+		dari API atau Data Import tidak lewat sana.
+		"""
+		for sfx, bst in (("", "BST 1"), ("_2", "BST 2")):
+			if not self.get(f"perkiraan_manual{sfx}"):
+				continue
+			if any(flt(self.get(f"uhst{i}{sfx}")) for i in (1, 2, 3)):
+				frappe.throw(
+					f"Liter {bst} diisi manual, padahal titik soundingnya tidak 0. "
+					"Kosongkan ketiga titik ke 0 lalu Hitung Manual lagi, atau isi ulang titik supaya liter dibaca dari tabel."
+				)
+
 	def validate_duplicate(self):
 		if name := frappe.db.get_value(self.doctype,{"tanggal_proses":self.tanggal_proses,"unit":self.unit,"docstatus":["<",2],"name":["!=",self.name]},"name"):
 			frappe.throw(f"Terdapat document dengan tanggal proses yang sama untuk unit {self.unit}: {name}")
@@ -405,49 +421,6 @@ def get_ukuran_sounding(tinggi,bst,pabrik):
 		volume_sounding += ukuran_cincin[0].liter if ukuran_cincin else 0
 
 	return volume_sounding
-
-@frappe.whitelist()
-def get_perkiraan_volume_bawah(tinggi, bst, pabrik):
-	"""Bahan Hitung Manual untuk tinggi sounding di bawah tabel Ukuran Sounding BST.
-
-	Tabel tangki baru mulai dari tinggi tertentu (TPRM: 10 mm), jadi
-	get_ukuran_sounding mengembalikan 0 untuk tinggi di bawahnya walau isinya
-	masih puluhan ribu liter. Perkiraannya ditarik mundur dari dua baris
-	terbawah tabel: volume di tinggi terendah dikurangi selisih tinggi kali
-	laju liter per mm dua baris itu. Hasilnya cuma usulan, petugas bisa
-	menggantinya di dialog.
-	"""
-	baris = frappe.db.sql("""
-		select usbd.tinggi, usbd.volume from `tabUkuran Sounding BST` usb
-		join `tabUkuran Sounding BST Detail` usbd on usbd.parent = usb.name
-		where usb.nama_bst = %s and usb.pabrik = %s
-		order by usbd.tinggi asc
-		limit 2
-	""", (bst, pabrik), as_dict=True)
-
-	if not baris:
-		frappe.throw(f"Ukuran Sounding BST untuk {bst} di pabrik {pabrik} belum dibuat")
-
-	tinggi_min = flt(baris[0].tinggi)
-	volume_min = flt(baris[0].volume)
-	if flt(tinggi) >= tinggi_min:
-		frappe.throw(
-			f"Tinggi {flt(tinggi)} mm tidak di bawah tabel {bst} (terendah {tinggi_min} mm). "
-			"Hitung Manual hanya untuk tinggi di bawah tabel, periksa lagi Ukuran Sounding BST."
-		)
-	laju_per_mm = 0
-	if len(baris) > 1 and flt(baris[1].tinggi) > tinggi_min:
-		laju_per_mm = (flt(baris[1].volume) - volume_min) / (flt(baris[1].tinggi) - tinggi_min)
-
-	selisih = max(tinggi_min - flt(tinggi), 0)
-	perkiraan = max(volume_min - selisih * laju_per_mm, 0)
-
-	return {
-		"tinggi_min": tinggi_min,
-		"volume_min": volume_min,
-		"laju_per_mm": flt(laju_per_mm, 3),
-		"perkiraan": flt(perkiraan, 2),
-	}
 
 @frappe.whitelist()
 def get_warehouse_bst(unit):

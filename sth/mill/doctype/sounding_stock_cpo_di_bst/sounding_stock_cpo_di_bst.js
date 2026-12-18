@@ -146,56 +146,45 @@ frappe.ui.form.on("Sounding Stock CPO di BST", {
 
     hitung_manual(frm) {
         frm.events.show_hitung_manual_dialog(frm, {
-            bst: "BST 01", tinggi: "ukuran_hasil_sounding", volume: "ukuran_hasil_sounding_kg",
+            bst: "BST 01", volume: "ukuran_hasil_sounding_kg",
             berat_jenis: "berat_jenis_suhu", tonase: "tonase_sebenarnya", penanda: "perkiraan_manual",
         })
     },
 
     hitung_manual_2(frm) {
         frm.events.show_hitung_manual_dialog(frm, {
-            bst: "BST 02", tinggi: "ukuran_hasil_sounding_2", volume: "ukuran_hasil_sounding_kg_2",
+            bst: "BST 02", volume: "ukuran_hasil_sounding_kg_2",
             berat_jenis: "berat_jenis_suhu_2", tonase: "tonase_sebenarnya_2", penanda: "perkiraan_manual_2",
         })
     },
 
-    // Tinggi sounding di bawah tabel Ukuran Sounding BST membuat volumenya 0.
-    // Kembaran Hitung Limas di Sounding PK: usulan volume ditarik dari dua
-    // baris terbawah tabel (get_perkiraan_volume_bawah), petugas boleh
-    // menggantinya, tonase = volume x berat jenis suhu.
+    // Tombolnya baru tampil kalau ketiga titik sounding BST itu diisi 0: isi
+    // tangki di bawah jangkauan alat ukur. Petugas mengisi total liter sendiri,
+    // tonase = liter manual x berat jenis suhu.
     show_hitung_manual_dialog(frm, f) {
-        const method = frappe.model.get_server_module_name(frm.doctype) + ".get_perkiraan_volume_bawah"
         const berat_jenis = flt(frm.doc[f.berat_jenis])
+        const liter_awal = frm.doc[f.penanda] ? flt(frm.doc[f.volume]) : 0
 
-        frappe.xcall(method, {
-            tinggi: flt(frm.doc[f.tinggi]), bst: f.bst, pabrik: frm.doc.pabrik || '',
-        }).then((res) => {
-            const dialog = new frappe.ui.Dialog({
-                title: __('Hitung Manual {0}', [f.bst]),
-                fields: [
-                    { label: __('Tinggi Hasil Sounding (mm)'), fieldname: 'tinggi', fieldtype: 'Float', read_only: 1, default: flt(frm.doc[f.tinggi]) },
-                    { label: __('Tinggi Terendah di Tabel (mm)'), fieldname: 'tinggi_min', fieldtype: 'Float', read_only: 1, default: res.tinggi_min },
-                    { label: __('Volume di Tinggi Terendah (Liter)'), fieldname: 'volume_min', fieldtype: 'Float', read_only: 1, default: res.volume_min },
-                    { label: __('Laju Volume (Liter/mm)'), fieldname: 'laju_per_mm', fieldtype: 'Float', read_only: 1, default: res.laju_per_mm },
-                    { fieldtype: 'Section Break' },
-                    {
-                        label: __('Perkiraan Volume (Liter)'), fieldname: 'perkiraan', fieldtype: 'Float', reqd: 1,
-                        default: res.perkiraan,
-                        description: __('Volume di tinggi terendah dikurangi selisih tinggi x laju volume. Boleh diganti.'),
-                        change: () => dialog.set_value('tonase', flt(dialog.get_value('perkiraan')) * berat_jenis),
-                    },
-                    { label: __('Berat Jenis Suhu'), fieldname: 'berat_jenis', fieldtype: 'Float', read_only: 1, default: berat_jenis, precision: 5 },
-                    { label: __('Perkiraan Tonase (KG)'), fieldname: 'tonase', fieldtype: 'Float', read_only: 1, default: res.perkiraan * berat_jenis },
-                ],
-                primary_action_label: __('Pakai Perkiraan'),
-                primary_action(values) {
-                    frm.set_value(f.penanda, 1)
-                    frm.set_value(f.volume, flt(values.perkiraan, 2))
-                    frm.set_value(f.tonase, flt(values.perkiraan, 2) * berat_jenis)
-                    dialog.hide()
+        const dialog = new frappe.ui.Dialog({
+            title: __('Hitung Manual {0}', [f.bst]),
+            fields: [
+                {
+                    label: __('Total Liter Manual'), fieldname: 'liter', fieldtype: 'Float', reqd: 1,
+                    default: liter_awal,
+                    change: () => dialog.set_value('tonase', flt(dialog.get_value('liter')) * berat_jenis),
                 },
-            })
-            dialog.show()
+                { label: __('Berat Jenis Suhu'), fieldname: 'berat_jenis', fieldtype: 'Float', read_only: 1, default: berat_jenis, precision: 5 },
+                { label: __('Total KG'), fieldname: 'tonase', fieldtype: 'Float', read_only: 1, default: liter_awal * berat_jenis },
+            ],
+            primary_action_label: __('Pakai'),
+            primary_action(values) {
+                frm.set_value(f.penanda, 1)
+                frm.set_value(f.volume, flt(values.liter, 2))
+                frm.set_value(f.tonase, flt(values.liter, 2) * berat_jenis)
+                dialog.hide()
+            },
         })
+        dialog.show()
     },
 
     hasil_suhu(frm) {
