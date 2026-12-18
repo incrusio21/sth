@@ -10,6 +10,10 @@ from frappe.utils import cint, cstr, flt, format_date, getdate, now
 from frappe.model.document import Document
 from frappe.utils.synchronization import filelock
 
+FIELD_BERAT = ("in_weight", "in_weight_internal", "out_weight", "out_weight_internal", "mill_cut")
+FIELD_TIMBANG = FIELD_BERAT + ("in_time", "out_time", "in_time_internal", "out_time_internal")
+
+
 class SuratPengantarBuah(Document):
 
 	def validate(self):
@@ -23,10 +27,40 @@ class SuratPengantarBuah(Document):
 		self.validate_recap_restan_new()
 		self.calculate_janjang()
 		self.hitung_persentase_dari_janjang()
+		self.bagi_ulang_berat_timbang()
+
+	def bagi_ulang_berat_timbang(self):
+		"""SPB yang sudah ditimbang lalu blok/tanggal/janjangnya diubah kebun:
+		baris barunya belum punya berat, padahal Rekap Timbangan Panen membaca
+		total_weight per baris. Dibagi ulang di sini, sama seperti Timbangan."""
+		if self.flags.set_berat_pabrik or not flt(self.total_weight):
+			return
+
+		self.bagi_berat_ke_baris(self.total_weight)
+		if flt(self.total_janjang):
+			self.bjr = flt(self.total_weight / self.total_janjang)
+			if flt(self.total_weight_internal):
+				self.bjr_internal = flt(self.total_weight_internal / self.total_janjang)
 
 	def remove_input_pks(self):
-		self.in_time = self.out_time = self.in_time_internal = self.out_time_internal = ""
-		self.in_weight = self.in_weight_internal = self.out_weight = self.out_weight_internal = self.mill_cut = 0
+		"""Data timbang tidak boleh diketik di form; hanya Timbangan (db_update)
+		dan set_pabrik_weight yang mengisinya.
+
+		Dulu dikosongkan di setiap save, sehingga SPB yang sudah ditimbang lalu
+		disimpan kebun (mengisi blok/tanggal panen) kehilangan berat masuk dan
+		keluar. Kini dokumen yang sudah ada memakai nilai di database.
+		"""
+		if self.flags.set_berat_pabrik:
+			return
+
+		sebelum = None
+		if not self.is_new():
+			sebelum = self.get_doc_before_save() or frappe.db.get_value(
+				self.doctype, self.name, FIELD_TIMBANG, as_dict=True
+			)
+
+		for field in FIELD_TIMBANG:
+			self.set(field, sebelum.get(field) if sebelum else (0 if field in FIELD_BERAT else ""))
 
 	def set_missing_value(self):
 		# Dulu dibandingkan dengan "External", yang tidak ada di opsi Select-nya,
@@ -231,6 +265,8 @@ class SuratPengantarBuah(Document):
 		
 		self.update(args)
 		self._calculate_weight()
+		# remove_input_pks tidak boleh menimpa berat yang baru diisi di sini
+		self.flags.set_berat_pabrik = True
 
 		self.flags.ignore_validate_update_after_submit = True
 		self.save()
