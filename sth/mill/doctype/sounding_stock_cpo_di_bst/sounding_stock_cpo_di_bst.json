@@ -235,11 +235,11 @@
    "default": "0",
    "fieldname": "perkiraan_manual",
    "fieldtype": "Check",
-   "label": "Volume Perkiraan Manual",
+   "label": "Liter Diisi Manual",
    "read_only": 1
   },
   {
-   "depends_on": "eval:doc.docstatus == 0 && (!doc.ukuran_hasil_sounding_kg || doc.perkiraan_manual)",
+   "depends_on": "eval:doc.docstatus == 0 && !doc.uhst1 && !doc.uhst2 && !doc.uhst3",
    "fieldname": "hitung_manual",
    "fieldtype": "Button",
    "label": "Hitung Manual"
@@ -288,11 +288,11 @@
    "default": "0",
    "fieldname": "perkiraan_manual_2",
    "fieldtype": "Check",
-   "label": "Volume Perkiraan Manual",
+   "label": "Liter Diisi Manual",
    "read_only": 1
   },
   {
-   "depends_on": "eval:doc.docstatus == 0 && (!doc.ukuran_hasil_sounding_kg_2 || doc.perkiraan_manual_2)",
+   "depends_on": "eval:doc.docstatus == 0 && !doc.uhst1_2 && !doc.uhst2_2 && !doc.uhst3_2",
    "fieldname": "hitung_manual_2",
    "fieldtype": "Button",
    "label": "Hitung Manual"
@@ -664,7 +664,7 @@
    "link_fieldname": "references"
   }
  ],
- "modified": "2026-12-18 13:50:39.743154",
+ "modified": "2026-12-18 15:07:39.751902",
  "modified_by": "Administrator",
  "module": "Mill",
  "name": "Sounding Stock CPO di BST",
