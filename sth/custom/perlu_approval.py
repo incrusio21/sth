@@ -20,8 +20,14 @@ def isi_document_type_number_card(doc, method=None):
 	if not doc.filters_config:
 		doc.filters_config = FILTERS_CONFIG_NUMBER_CARD
 
-	filters = frappe.parse_json(doc.filters_json)
-	doctype = filters.get("doctype") if isinstance(filters, dict) else None
+	filters = frappe.parse_json(doc.filters_json) if doc.filters_json else None
+	if not isinstance(filters, dict):
+		# form card baru menyimpan "null"; render_filters_table frappe lalu
+		# gagal membaca null["doctype"] dan tabel Set Filters tidak bisa diklik
+		doc.filters_json = "{}"
+		return
+
+	doctype = filters.get("doctype")
 	if doctype:
 		doc.document_type = doctype
 
