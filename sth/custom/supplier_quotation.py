@@ -101,7 +101,7 @@ def validate_duplicate_supplier(doc,method=None):
                     duplicate = True
                 
         if duplicate:
-            frappe.throw(f"Items {','.join(row.item_code)} has duplicate suppliers ")
+            frappe.throw(f"Items { row.item_name } has duplicate suppliers ")
 
 
 
