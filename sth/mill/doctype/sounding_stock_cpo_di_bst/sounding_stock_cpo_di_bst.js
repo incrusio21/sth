@@ -129,8 +129,8 @@ frappe.ui.form.on("Sounding Stock CPO di BST", {
 
     ukuran_hasil_sounding(frm) {
         frm.events.get_ukuran_sounding(frm.doc.ukuran_hasil_sounding, "BST 01", frm.doc.pabrik || '').then((res) => {
-            console.log(res);
-
+            // Tinggi berubah, perkiraan manual yang lama tidak berlaku lagi.
+            frm.set_value("perkiraan_manual", 0)
             frm.set_value("ukuran_hasil_sounding_kg", res)
             frm.set_value("tonase_sebenarnya", flt(frm.doc.ukuran_hasil_sounding_kg) * flt(frm.doc.berat_jenis_suhu))
         })
@@ -138,8 +138,63 @@ frappe.ui.form.on("Sounding Stock CPO di BST", {
 
     ukuran_hasil_sounding_2(frm) {
         frm.events.get_ukuran_sounding(frm.doc.ukuran_hasil_sounding_2, "BST 02", frm.doc.pabrik || '').then((res) => {
+            frm.set_value("perkiraan_manual_2", 0)
             frm.set_value("ukuran_hasil_sounding_kg_2", res)
             frm.set_value("tonase_sebenarnya_2", flt(frm.doc.ukuran_hasil_sounding_kg_2) * flt(frm.doc.berat_jenis_suhu_2))
+        })
+    },
+
+    hitung_manual(frm) {
+        frm.events.show_hitung_manual_dialog(frm, {
+            bst: "BST 01", tinggi: "ukuran_hasil_sounding", volume: "ukuran_hasil_sounding_kg",
+            berat_jenis: "berat_jenis_suhu", tonase: "tonase_sebenarnya", penanda: "perkiraan_manual",
+        })
+    },
+
+    hitung_manual_2(frm) {
+        frm.events.show_hitung_manual_dialog(frm, {
+            bst: "BST 02", tinggi: "ukuran_hasil_sounding_2", volume: "ukuran_hasil_sounding_kg_2",
+            berat_jenis: "berat_jenis_suhu_2", tonase: "tonase_sebenarnya_2", penanda: "perkiraan_manual_2",
+        })
+    },
+
+    // Tinggi sounding di bawah tabel Ukuran Sounding BST membuat volumenya 0.
+    // Kembaran Hitung Limas di Sounding PK: usulan volume ditarik dari dua
+    // baris terbawah tabel (get_perkiraan_volume_bawah), petugas boleh
+    // menggantinya, tonase = volume x berat jenis suhu.
+    show_hitung_manual_dialog(frm, f) {
+        const method = frappe.model.get_server_module_name(frm.doctype) + ".get_perkiraan_volume_bawah"
+        const berat_jenis = flt(frm.doc[f.berat_jenis])
+
+        frappe.xcall(method, {
+            tinggi: flt(frm.doc[f.tinggi]), bst: f.bst, pabrik: frm.doc.pabrik || '',
+        }).then((res) => {
+            const dialog = new frappe.ui.Dialog({
+                title: __('Hitung Manual {0}', [f.bst]),
+                fields: [
+                    { label: __('Tinggi Hasil Sounding (mm)'), fieldname: 'tinggi', fieldtype: 'Float', read_only: 1, default: flt(frm.doc[f.tinggi]) },
+                    { label: __('Tinggi Terendah di Tabel (mm)'), fieldname: 'tinggi_min', fieldtype: 'Float', read_only: 1, default: res.tinggi_min },
+                    { label: __('Volume di Tinggi Terendah (Liter)'), fieldname: 'volume_min', fieldtype: 'Float', read_only: 1, default: res.volume_min },
+                    { label: __('Laju Volume (Liter/mm)'), fieldname: 'laju_per_mm', fieldtype: 'Float', read_only: 1, default: res.laju_per_mm },
+                    { fieldtype: 'Section Break' },
+                    {
+                        label: __('Perkiraan Volume (Liter)'), fieldname: 'perkiraan', fieldtype: 'Float', reqd: 1,
+                        default: res.perkiraan,
+                        description: __('Volume di tinggi terendah dikurangi selisih tinggi x laju volume. Boleh diganti.'),
+                        change: () => dialog.set_value('tonase', flt(dialog.get_value('perkiraan')) * berat_jenis),
+                    },
+                    { label: __('Berat Jenis Suhu'), fieldname: 'berat_jenis', fieldtype: 'Float', read_only: 1, default: berat_jenis, precision: 5 },
+                    { label: __('Perkiraan Tonase (KG)'), fieldname: 'tonase', fieldtype: 'Float', read_only: 1, default: res.perkiraan * berat_jenis },
+                ],
+                primary_action_label: __('Pakai Perkiraan'),
+                primary_action(values) {
+                    frm.set_value(f.penanda, 1)
+                    frm.set_value(f.volume, flt(values.perkiraan, 2))
+                    frm.set_value(f.tonase, flt(values.perkiraan, 2) * berat_jenis)
+                    dialog.hide()
+                },
+            })
+            dialog.show()
         })
     },
 
