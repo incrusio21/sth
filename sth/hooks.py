@@ -280,6 +280,9 @@ doc_events = {
 	"Salary Slip": {
 		"validate": "sth.hr_customize.pph21.calculate_tax",
 	},
+	"Number Card": {
+		"validate": "sth.custom.perlu_approval.isi_document_type_number_card",
+	},
 	# untuk kriteria upload
 	"*": {
 		"after_insert": "sth.custom.api.approve_api",
