@@ -189,3 +189,8 @@ sth.patches.centang_default_report_view
 # ke Stock Awal di Sounding CPO dan Palm Kernel mulai 1 Desember 2026; produksi dan
 # Stock Entry tidak disentuh. Jalankan sesudah migrate. Default-nya uji coba; tulis
 # dengan --kwargs "{'terapkan': 1}".
+# submit_spb_weighed_draft juga tidak didaftarkan: menyubmit SPB yang sudah
+# ditimbang (punya Timbangan submit, workflow Weighed) tapi masih draft karena
+# tidak pernah di-Approve kebun, supaya terambil Rekap Timbangan Panen. Yang gagal
+# validasi dilewati dan dicetak. Default-nya uji coba; tulis dengan
+# --kwargs "{'terapkan': 1}".
