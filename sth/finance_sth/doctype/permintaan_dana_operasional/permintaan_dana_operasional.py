@@ -38,8 +38,12 @@ class PermintaanDanaOperasional(Document):
 	def isi_nama_pengguna_kas(self):
 		"""Baris kas dari dialog Tambah Item mengisi 'employee' tanpa memicu
 		event JS, jadi nama_pengguna diisi ulang di sini dari master Employee.
+		Hanya baris yang nama_pengguna-nya masih kosong yang diisi.
 		Pengguna yang diketik bebas (bukan kode Employee) ditampilkan apa adanya."""
-		rows = [row for row in self.get("pdo_kas") or [] if row.employee]
+		rows = [
+			row for row in self.get("pdo_kas") or []
+			if row.employee and not row.nama_pengguna
+		]
 		if not rows:
 			return
 
