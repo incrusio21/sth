@@ -2,6 +2,7 @@
 # For license information, please see license.txt
 
 import frappe,copy,random
+import pymysql
 from frappe.utils import add_days
 from frappe.model.document import Document
 from frappe.utils import get_datetime,flt,get_link_to_form,cint,cstr,now,getdate,add_to_date,format_time
@@ -559,6 +560,7 @@ class Timbangan(Document):
 			row.db_update()
 
 		spb_doc.db_update()
+		submit_spb_tertimbang(spb_doc)
 
 	def update_spb_weight_dispatch(self):
 		"""Salin hasil timbang TBS yang dijual ke pabrik luar ke SPB-nya.
@@ -607,6 +609,7 @@ class Timbangan(Document):
 			row.db_update()
 
 		spb_doc.db_update()
+		submit_spb_tertimbang(spb_doc)
 
 	def on_cancel(self):
 		self.ignore_linked_doctypes = (
@@ -1033,6 +1036,51 @@ def get_spb_detail(spb):
 	""",[spb],as_dict=True)
 
 	return spb_details
+
+
+def submit_spb_tertimbang(spb_doc):
+	"""Submit SPB yang baru ditandai Weighed tapi masih draft.
+
+	State Weighed ber-doc_status 1, tapi update_spb_weight menulisnya lewat
+	db_update, yang tidak ikut menggeser docstatus. SPB yang belum di-Approve
+	kebun — biasa di ASOE — jadi berhenti di "Weighed tapi draft": tidak
+	terambil Rekap Timbangan Panen yang hanya membaca SPB submit, dan tidak bisa
+	disubmit dari form karena workflow tidak punya transisi dari Weighed.
+
+	Gagal validasi SPB tidak boleh menahan truk di timbangan, jadi submit-nya
+	di dalam savepoint: berat yang sudah tertulis tetap, SPB-nya tetap draft,
+	dan kegagalannya dicatat di Error Log serta disebut ke operator.
+	"""
+	if spb_doc.docstatus != 0 or spb_doc.workflow_state != "Weighed":
+		return
+
+	# Pesan dari validate SPB yang gagal dibuang semua, bukan cuma yang terakhir,
+	# supaya operator hanya melihat satu peringatan di bawah.
+	jumlah_pesan = len(frappe.local.message_log)
+	frappe.db.savepoint("submit_spb_tertimbang")
+	try:
+		doc = frappe.get_doc("Surat Pengantar Buah", spb_doc.name)
+		doc.flags.ignore_permissions = True
+		doc.submit()
+	except Exception as e:
+		# Error database (deadlock, timeout) bisa sudah menggulung seluruh
+		# transaksi di MariaDB beserta savepoint-nya, jadi dibiarkan naik.
+		if isinstance(e, pymysql.Error):
+			raise
+		frappe.db.rollback(save_point="submit_spb_tertimbang")
+		del frappe.local.message_log[jumlah_pesan:]
+		frappe.log_error(
+			title=_("SPB {0} gagal disubmit setelah ditimbang").format(spb_doc.name),
+			reference_doctype="Surat Pengantar Buah",
+			reference_name=spb_doc.name,
+		)
+		frappe.msgprint(
+			_("SPB {0} sudah ditimbang tapi gagal disubmit, jadi belum masuk Rekap Timbangan Panen: {1}").format(
+				get_link_to_form("Surat Pengantar Buah", spb_doc.name), frappe.utils.strip_html(str(e))
+			),
+			title=_("SPB Belum Tersubmit"),
+			indicator="orange",
+		)
 
 
 # Kolom yang benar-benar dibaca dari rincian blok. `idx` diurus penyisipnya.

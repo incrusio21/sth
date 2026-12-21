@@ -36,6 +36,7 @@ class SoundingStockCPOdiBST(Document):
 			frappe.throw(f"Silahkan set default gudang product untuk unit {self.unit}")
 
 		set_rata_rata_rendemen_bulanan(self)
+		self.validate_liter_manual()
 		self.calculate_totals()
 		
 	def before_submit(self):
@@ -52,6 +53,21 @@ class SoundingStockCPOdiBST(Document):
 	def on_trash(self):
 		self.delete_ste()
 		
+	def validate_liter_manual(self):
+		"""Liter manual (tombol Hitung Manual) hanya sah kalau ketiga titik sounding BST-nya 0.
+
+		JS mengosongkan centangnya begitu rata-rata titik berubah, tapi dokumen
+		dari API atau Data Import tidak lewat sana.
+		"""
+		for sfx, bst in (("", "BST 1"), ("_2", "BST 2")):
+			if not self.get(f"perkiraan_manual{sfx}"):
+				continue
+			if any(flt(self.get(f"uhst{i}{sfx}")) for i in (1, 2, 3)):
+				frappe.throw(
+					f"Liter {bst} diisi manual, padahal titik soundingnya tidak 0. "
+					"Kosongkan ketiga titik ke 0 lalu Hitung Manual lagi, atau isi ulang titik supaya liter dibaca dari tabel."
+				)
+
 	def validate_duplicate(self):
 		if name := frappe.db.get_value(self.doctype,{"tanggal_proses":self.tanggal_proses,"unit":self.unit,"docstatus":["<",2],"name":["!=",self.name]},"name"):
 			frappe.throw(f"Terdapat document dengan tanggal proses yang sama untuk unit {self.unit}: {name}")

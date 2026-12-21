@@ -129,8 +129,8 @@ frappe.ui.form.on("Sounding Stock CPO di BST", {
 
     ukuran_hasil_sounding(frm) {
         frm.events.get_ukuran_sounding(frm.doc.ukuran_hasil_sounding, "BST 01", frm.doc.pabrik || '').then((res) => {
-            console.log(res);
-
+            // Tinggi berubah, perkiraan manual yang lama tidak berlaku lagi.
+            frm.set_value("perkiraan_manual", 0)
             frm.set_value("ukuran_hasil_sounding_kg", res)
             frm.set_value("tonase_sebenarnya", flt(frm.doc.ukuran_hasil_sounding_kg) * flt(frm.doc.berat_jenis_suhu))
         })
@@ -138,9 +138,53 @@ frappe.ui.form.on("Sounding Stock CPO di BST", {
 
     ukuran_hasil_sounding_2(frm) {
         frm.events.get_ukuran_sounding(frm.doc.ukuran_hasil_sounding_2, "BST 02", frm.doc.pabrik || '').then((res) => {
+            frm.set_value("perkiraan_manual_2", 0)
             frm.set_value("ukuran_hasil_sounding_kg_2", res)
             frm.set_value("tonase_sebenarnya_2", flt(frm.doc.ukuran_hasil_sounding_kg_2) * flt(frm.doc.berat_jenis_suhu_2))
         })
+    },
+
+    hitung_manual(frm) {
+        frm.events.show_hitung_manual_dialog(frm, {
+            bst: "BST 01", volume: "ukuran_hasil_sounding_kg",
+            berat_jenis: "berat_jenis_suhu", tonase: "tonase_sebenarnya", penanda: "perkiraan_manual",
+        })
+    },
+
+    hitung_manual_2(frm) {
+        frm.events.show_hitung_manual_dialog(frm, {
+            bst: "BST 02", volume: "ukuran_hasil_sounding_kg_2",
+            berat_jenis: "berat_jenis_suhu_2", tonase: "tonase_sebenarnya_2", penanda: "perkiraan_manual_2",
+        })
+    },
+
+    // Tombolnya baru tampil kalau ketiga titik sounding BST itu diisi 0: isi
+    // tangki di bawah jangkauan alat ukur. Petugas mengisi total liter sendiri,
+    // tonase = liter manual x berat jenis suhu.
+    show_hitung_manual_dialog(frm, f) {
+        const berat_jenis = flt(frm.doc[f.berat_jenis])
+        const liter_awal = frm.doc[f.penanda] ? flt(frm.doc[f.volume]) : 0
+
+        const dialog = new frappe.ui.Dialog({
+            title: __('Hitung Manual {0}', [f.bst]),
+            fields: [
+                {
+                    label: __('Total Liter Manual'), fieldname: 'liter', fieldtype: 'Float', reqd: 1,
+                    default: liter_awal,
+                    change: () => dialog.set_value('tonase', flt(dialog.get_value('liter')) * berat_jenis),
+                },
+                { label: __('Berat Jenis Suhu'), fieldname: 'berat_jenis', fieldtype: 'Float', read_only: 1, default: berat_jenis, precision: 5 },
+                { label: __('Total KG'), fieldname: 'tonase', fieldtype: 'Float', read_only: 1, default: liter_awal * berat_jenis },
+            ],
+            primary_action_label: __('Pakai'),
+            primary_action(values) {
+                frm.set_value(f.penanda, 1)
+                frm.set_value(f.volume, flt(values.liter, 2))
+                frm.set_value(f.tonase, flt(values.liter, 2) * berat_jenis)
+                dialog.hide()
+            },
+        })
+        dialog.show()
     },
 
     hasil_suhu(frm) {

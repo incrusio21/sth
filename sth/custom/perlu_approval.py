@@ -1,14 +1,44 @@
+import json
+
 import frappe
 from frappe import _
 from frappe.model.workflow import get_workflow, has_approval_access, is_transition_condition_satisfied
+
+METHOD_NUMBER_CARD = "sth.custom.perlu_approval.get_jumlah_perlu_approval"
+FILTERS_CONFIG_NUMBER_CARD = json.dumps(
+	[{"fieldname": "doctype", "label": "DocType", "fieldtype": "Link", "options": "DocType", "reqd": 1}]
+)
+
+
+def isi_document_type_number_card(doc, method=None):
+	"""Hook validate Number Card. Frappe hanya menampilkan card ke user selain
+	System Manager kalau user bisa membaca document_type card, juga untuk tipe
+	Custom yang menyembunyikan field itu. Jadi disamakan dengan DocType di filter."""
+	if doc.type != "Custom" or doc.method != METHOD_NUMBER_CARD:
+		return
+
+	if not doc.filters_config:
+		doc.filters_config = FILTERS_CONFIG_NUMBER_CARD
+
+	filters = frappe.parse_json(doc.filters_json) if doc.filters_json else None
+	if not isinstance(filters, dict):
+		# form card baru menyimpan "null"; render_filters_table frappe lalu
+		# gagal membaca null["doctype"] dan tabel Set Filters tidak bisa diklik
+		doc.filters_json = "{}"
+		return
+
+	doctype = filters.get("doctype")
+	if doctype:
+		doc.document_type = doctype
 
 
 @frappe.whitelist()
 def get_jumlah_perlu_approval(filters=None):
 	"""Method Number Card tipe Custom. Filter card (filters_config) berisi
 	`doctype`; klik card membuka list doctype itu berisi dokumen yang sama."""
-	filters = frappe.parse_json(filters) or {}
-	doctype = filters.get("doctype")
+	# card yang belum di-Set Filters mengirim filters kosong ("" / "null")
+	filters = (frappe.parse_json(filters) if filters else None) or {}
+	doctype = filters.get("doctype") if isinstance(filters, dict) else None
 	if not doctype:
 		frappe.throw(_("Filter DocType wajib diisi di Number Card"))
 
