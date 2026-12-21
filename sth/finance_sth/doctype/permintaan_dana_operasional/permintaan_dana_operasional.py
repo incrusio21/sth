@@ -28,11 +28,31 @@ class PermintaanDanaOperasional(Document):
 	def validate(self):
 		self.update_pdo_default_account()
 		self.validate_child_tables()
+		self.isi_nama_pengguna_kas()
 		if self.docstatus == 0:
 			self.isi_revisi_dari_pengajuan()
 			self.hitung_total()
 
 		self.check_duplicate()
+
+	def isi_nama_pengguna_kas(self):
+		"""Baris kas dari dialog Tambah Item mengisi 'employee' tanpa memicu
+		event JS, jadi nama_pengguna diisi ulang di sini dari master Employee.
+		Pengguna yang diketik bebas (bukan kode Employee) ditampilkan apa adanya."""
+		rows = [row for row in self.get("pdo_kas") or [] if row.employee]
+		if not rows:
+			return
+
+		nama_employee = dict(
+			frappe.get_all(
+				"Employee",
+				filters={"name": ["in", list({row.employee for row in rows})]},
+				fields=["name", "employee_name"],
+				as_list=True,
+			)
+		)
+		for row in rows:
+			row.nama_pengguna = nama_employee.get(row.employee) or row.employee
 
 	def update_pdo_default_account(self):
 		pass
