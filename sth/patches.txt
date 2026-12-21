@@ -194,3 +194,7 @@ sth.patches.centang_default_report_view
 # tidak pernah di-Approve kebun, supaya terambil Rekap Timbangan Panen. Yang gagal
 # validasi dilewati dan dicetak. Default-nya uji coba; tulis dengan
 # --kwargs "{'terapkan': 1}".
+# perbaiki_amp_supplier juga tidak didaftarkan: mengubah "&amp;"/"&AMP;" jadi "&" di
+# field teks polos Supplier dan tabel anaknya (mis. Nama NPWP) yang terlanjur
+# tersimpan; Supplier baru sudah dibersihkan saat disimpan. Default-nya uji coba;
+# tulis dengan --kwargs "{'terapkan': 1}".
