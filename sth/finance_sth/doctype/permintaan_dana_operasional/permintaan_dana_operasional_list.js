@@ -45,11 +45,16 @@ frappe.listview_settings["Permintaan Dana Operasional"] = {
 					// Tahun mulai Fiscal Year dipakai filter Months di bawah.
 					const fiscal_year = new_d.get_value("fiscal_year");
 					fiscal_year_start = null;
-					new_d.set_value("months", "");
-					if (!fiscal_year) return;
+					if (fiscal_year) {
+						const { message } = await frappe.db.get_value("Fiscal Year", fiscal_year, "year_start_date");
+						fiscal_year_start = message?.year_start_date ? frappe.datetime.str_to_obj(message.year_start_date).getFullYear() : null;
+					}
 
-					const { message } = await frappe.db.get_value("Fiscal Year", fiscal_year, "year_start_date");
-					fiscal_year_start = message?.year_start_date ? frappe.datetime.str_to_obj(message.year_start_date).getFullYear() : null;
+					// Kosongkan Months hanya kalau bulannya tidak berlaku untuk Fiscal Year ini.
+					const months = new_d.get_value("months");
+					if (months && !is_month_allowed(month_numbers[months])) {
+						new_d.set_value("months", "");
+					}
 				},
 			},
 			{
@@ -62,14 +67,13 @@ frappe.listview_settings["Permintaan Dana Operasional"] = {
 					// PDO diajukan untuk bulan setelah bulan berjalan. Untuk Fiscal Year
 					// tahun depan semua bulan boleh, supaya di bulan Desember tetap bisa
 					// mengajukan PDO Januari dan seterusnya.
-					const today = new Date();
-					if (fiscal_year_start && fiscal_year_start > today.getFullYear()) {
+					if (is_month_allowed(1)) {
 						return {};
 					}
 
 					return {
 						filters: {
-							month_number: [">", today.getMonth() + 1]
+							month_number: [">", new Date().getMonth() + 1]
 						}
 					};
 				}
@@ -77,6 +81,44 @@ frappe.listview_settings["Permintaan Dana Operasional"] = {
 		];
 
 		let fiscal_year_start = null;
+		let month_numbers = {};
+
+		function is_month_allowed(month_number) {
+			const today = new Date();
+			if (fiscal_year_start && fiscal_year_start > today.getFullYear()) return true;
+			return month_number > today.getMonth() + 1;
+		}
+
+		// Isi otomatis bulan depan beserta Fiscal Year-nya (Desember -> Januari tahun depan).
+		async function set_next_month() {
+			const next_month = frappe.datetime.add_months(frappe.datetime.get_today(), 1);
+			const next_month_number = frappe.datetime.str_to_obj(next_month).getMonth() + 1;
+
+			const [months, fiscal_years] = await Promise.all([
+				frappe.db.get_list("Months", { fields: ["name", "month_number"], limit: 12 }),
+				frappe.db.get_list("Fiscal Year", {
+					fields: ["name", "year_start_date"],
+					filters: [
+						["year_start_date", "<=", next_month],
+						["year_end_date", ">=", next_month],
+						["disabled", "=", 0],
+					],
+					limit: 1,
+				}),
+			]);
+			months.forEach((m) => (month_numbers[m.name] = m.month_number));
+
+			const fiscal_year = fiscal_years[0];
+			if (!fiscal_year) {
+				frappe.show_alert({ message: __("Fiscal Year untuk {0} belum ada", [frappe.datetime.str_to_user(next_month)]), indicator: "orange" });
+				return;
+			}
+
+			fiscal_year_start = frappe.datetime.str_to_obj(fiscal_year.year_start_date).getFullYear();
+			await new_d.set_value("fiscal_year", fiscal_year.name);
+			const month = months.find((m) => m.month_number === next_month_number);
+			if (month) await new_d.set_value("months", month.name);
+		}
 
 		let new_d = new frappe.ui.Dialog({
 			title: __("Create New Permintaan Dana Operasional"),
@@ -114,6 +156,7 @@ frappe.listview_settings["Permintaan Dana Operasional"] = {
 			},
 		});
 		new_d.show();
+		set_next_month();
 	},
 };
 

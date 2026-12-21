@@ -365,7 +365,7 @@ def month_query(
 			{fcond} {mcond}
 		order by
 			(case when locate(%(_txt)s, name) > 0 then locate(%(_txt)s, name) else 99999 end),
-			idx desc, month_number asc
+			month_number asc
 		limit %(page_len)s offset %(start)s""".format(
 			**{
 				"fields": ", ".join(fields),
