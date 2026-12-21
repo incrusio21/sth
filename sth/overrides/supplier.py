@@ -1,6 +1,4 @@
 
-import re
-
 import frappe
 from erpnext.buying.doctype.supplier.supplier import Supplier
 from frappe import _
@@ -64,7 +62,6 @@ class Supplier(RenameKodeMixin, Supplier):
 	# end: auto-generated types
 
 	def validate(self):
-		bersihkan_amp(self)
 		super().validate()
 		self.validate_kode_baru()
 
@@ -123,32 +120,6 @@ class Supplier(RenameKodeMixin, Supplier):
 			new_number = 1
 		
 		return f"{prefix}{new_number:05d}"
-
-# Field teks biasa: di sini "&amp;" (atau "&AMP;") selalu salah tulis untuk "&".
-# Text Editor / HTML tidak ikut, di sana "&amp;" memang bentuk HTML yang benar.
-FIELD_TEKS_POLOS = ("Data", "Small Text", "Text", "Long Text")
-POLA_AMP = re.compile(r"&amp;", re.IGNORECASE)
-
-
-def ganti_amp(value):
-	"""'MAWAR &AMP; REKAN' -> 'MAWAR & REKAN'. Diulang supaya '&amp;amp;' juga tuntas."""
-	while isinstance(value, str) and POLA_AMP.search(value):
-		value = POLA_AMP.sub("&", value)
-	return value
-
-
-def bersihkan_amp(doc):
-	"""Ubah "&amp;" jadi "&" di semua field teks polos Supplier dan tabel anaknya."""
-	for d in [doc, *doc.get_all_children()]:
-		for df in d.meta.fields:
-			if df.fieldtype not in FIELD_TEKS_POLOS:
-				continue
-
-			value = d.get(df.fieldname)
-			bersih = ganti_amp(value)
-			if bersih != value:
-				d.set(df.fieldname, bersih)
-
 
 @frappe.whitelist()
 def get_next_supplier():
