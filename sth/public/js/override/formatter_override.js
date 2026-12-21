@@ -33,7 +33,7 @@ frappe.form.formatters = {
 		}
 		return value;
 	},
-	Data: function (value, df) {
+	Data: function (value, df, options, doc) {
 		if (df && df.options == "URL") {
 			if (!value) return;
 			if(df.fieldname == "item_code"){
@@ -51,6 +51,15 @@ frappe.form.formatters = {
 			return `<a href="${value}" title="Open Link" target="_blank">${value}</a>`;
 		}
 		value = value == null ? "" : value;
+
+		// Sel tabel anak (grid) memanggil frappe.format(nilai, df, null, baris) lalu
+		// memasang hasilnya lewat .html(), jadi teks "&AMP;" yang memang diketik
+		// (mis. Nama NPWP) tampil sebagai "&". Escape "&"-nya saja supaya tampil
+		// persis seperti yang diketik. Tempat lain (list view, input form) sudah
+		// meng-escape sendiri, jadi dibatasi ke pola panggilan grid ini.
+		if (!options && doc && doc.parenttype && typeof value === "string") {
+			value = value.replace(/&/g, "&amp;");
+		}
 
 		return frappe.form.formatters._apply_custom_formatter(value, df);
 	},
