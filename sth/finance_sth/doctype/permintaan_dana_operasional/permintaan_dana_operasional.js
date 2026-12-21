@@ -718,7 +718,8 @@ function set_nama_pengguna(frm, cdt, cdn) {
 	}
 
 	frappe.db.get_value("Employee", row.employee, "employee_name", (r) => {
-		frappe.model.set_value(cdt, cdn, "nama_pengguna", r?.employee_name || "");
+		// pengguna yang diketik bebas (bukan kode Employee) ditampilkan apa adanya
+		frappe.model.set_value(cdt, cdn, "nama_pengguna", r?.employee_name || row.employee);
 	});
 }
 
@@ -1198,6 +1199,7 @@ function show_popup(frm, employee_atau_barang) {
 					child.total = values.total;
 				}
 				isi_revisi_baris_baru(frm, child);
+				set_nama_pengguna(frm, child.doctype, child.name);
 
 				// Clear jenis_kas and refresh
 				frm.refresh_field('pdo_kas');
@@ -1454,6 +1456,7 @@ function show_popup(frm, employee_atau_barang) {
 					child.total = values.total;
 				}
 				isi_revisi_baris_baru(frm, child);
+				set_nama_pengguna(frm, child.doctype, child.name);
 
 				// Clear jenis_kas and refresh
 				frm.refresh_field('pdo_kas');
