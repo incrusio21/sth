@@ -73,12 +73,12 @@ erpnext.utils.map_current_doc = function (opts, opts_callback = null) {
                     console.log(removed_row);
 
                     // start custom
-                    r.message.items = r.message.items
-                        .filter((row) => !removed_row.includes(row.name))
-                        .map((item, index) => ({
-                            ...item,
-                            idx: index + 1
-                        }))
+                    // r.message.items = r.message.items
+                    //     .filter((row) => !removed_row.includes(row.name))
+                    //     .map((item, index) => ({
+                    //         ...item,
+                    //         idx: index + 1
+                    //     }))
 
                     // untuk menjalankan fungsi custom sebelum di sync
                     if (opts_callback) {
