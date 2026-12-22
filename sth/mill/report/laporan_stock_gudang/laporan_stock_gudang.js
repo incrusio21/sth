@@ -26,5 +26,37 @@ frappe.query_reports["Laporan Stock Gudang"] = {
 				};
 			},
 		},
+		{
+			fieldname: "kelompok_barang",
+			label: __("Kelompok Barang"),
+			fieldtype: "Link",
+			options: "Item Group",
+			get_query: function () {
+				return {
+					filters: {
+						is_group: 1,
+					}
+				}
+			}
+		},
+		{
+			fieldname: "gudang",
+			label: __("Gudang"),
+			fieldtype: "Link",
+			options: "Warehouse",
+		},
+		{
+			fieldname: "periode",
+			label: __("Periode"),
+			fieldtype: "Link",
+			options: "Fiscal Year",
+			reqd: 1,
+			default: frappe.defaults.get_user_default("fiscal_year"),
+		},
+		{
+			fieldname: "tanggal_cut_off",
+			label: __("Tanggal Cut Off"),
+			fieldtype: "Date",
+		},
 	]
 };

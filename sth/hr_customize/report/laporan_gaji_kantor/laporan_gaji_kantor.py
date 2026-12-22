@@ -382,15 +382,27 @@ def process_employee(employee_id, filters, month_num, year):
 
 				# Identifikasi tipe karyawan
 				is_pkwt_pkwtt = ssa.employment_type in ["PKWT", "PKWTT"]
+				is_khl = ssa.employment_type == "KHL"
 				# Tanggal yang belum dijalani tidak mendapat gaji pokok
 				sudah_dijalani = date <= today_date
 
+				# KHL dengan leave type "OFF HARI KE 7" tidak mendapat gaji pokok
+				is_off_hari_ke_7 = bool(
+					attendance_row
+					and (attendance_row.leave_type or "").strip().upper() == "OFF HARI KE 7"
+				)
+				khl_off_hari_ke_7 = is_khl and is_off_hari_ke_7
+
 				# Karyawan PKWT/PKWTT tetap mendapatkan gaji
 				# pada hari Minggu/libur meskipun tidak masuk
-				boleh_dapat_gaji = sudah_dijalani and (
-					is_hadir
-					or is_cuti_dibayar
-					or (is_hari_libur and is_pkwt_pkwtt)
+				boleh_dapat_gaji = (
+					not khl_off_hari_ke_7
+					and sudah_dijalani
+					and (
+						is_hadir
+						or is_cuti_dibayar
+						or (is_hari_libur and is_pkwt_pkwtt)
+					)
 				)
 
 				if pembagi and boleh_dapat_gaji:
