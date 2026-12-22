@@ -796,7 +796,7 @@ def komparasi_pr_sr_query(doctype, txt, searchfield, start, page_len, filters):
 
 	scond = " AND sq.workflow_state NOT IN ('Approved','Closed')"
 	if permission != "All" and permission:
-		scond = f" AND sq.workflow_state = {permission}"
+		scond = f" AND sq.workflow_state = '{permission}'"
 
 	conditions = []
 	fields = ", ".join(get_fields(doctype, ["name"]))
