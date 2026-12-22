@@ -300,7 +300,7 @@ def get_table_data(args):
 	}
 
 def get_permission_for_komparasi():
-	user_roles = frappe.get_all('Has Role',{'parent': frappe.session.user },['role'],pluck='role')
+	user_roles = frappe.db.get_all('Has Role',{'parent': frappe.session.user },['role'],pluck='role')
 	komparasi_roles = frappe.db.get_all("Role Komparasi",{"parent":"Procurement Settings"},["role","hak_akses"])
 
 	return next((d.hak_akses for d in komparasi_roles if d.role in user_roles),None)

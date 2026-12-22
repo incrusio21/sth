@@ -813,5 +813,5 @@ def komparasi_pr_sr_query(doctype, txt, searchfield, start, page_len, filters):
 				`tabMaterial Request`.name
 			limit %(page_len)s offset %(start)s
 		""",
-		{"txt": "%%%s%%" % txt, "_txt": txt.replace("%", ""), "start": start, "page_len": 999999}
+		{"txt": "%%%s%%" % txt, "_txt": txt.replace("%", ""), "start": start, "page_len": 999999}.debug=True
 	)
