@@ -54,7 +54,7 @@ frappe.query_reports["Laporan Gaji Traksi"] = {
 				return {
 					filters: {
 						company: company,
-						mill: 1,
+						// mill: 1,
 					},
 				};
 			},
