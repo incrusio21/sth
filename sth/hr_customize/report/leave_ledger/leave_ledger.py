@@ -37,7 +37,7 @@ def get_columns() -> list[dict]:
 			"label": _("Employee Name"),
 			"fieldname": "employee_name",
 			"fieldtype": "Data",
-			"hidden": 1,
+			# "hidden": 1,
 		},
 		{
 			"label": _("Creation Date"),
