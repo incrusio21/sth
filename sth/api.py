@@ -191,7 +191,7 @@ def get_table_data(args):
 
 	workflow_state_condition = "sq.workflow_state NOT IN ('Approved','Closed')"
 	if permission != "All":
-		workflow_state_condition += f" sq.workflow_state = '{permission}'"
+		workflow_state_condition = f" sq.workflow_state = '{permission}'"
 	
 
 	where_clause = f"""
