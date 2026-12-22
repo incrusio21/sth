@@ -67,6 +67,7 @@ class SupplierComparasion {
 			label: __("PR/SR"),
 			get_query: function () {
 				return {
+					query: "sth.controllers.queries.komparasi_pr_sr_query",
 					filters: {
 						"company": me.company,
 						"docstatus": 1,

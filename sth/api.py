@@ -175,15 +175,8 @@ def get_doc_ignore_perm(doctype, name):
 @frappe.whitelist()
 def get_table_data(args):
 	args = frappe._dict(json.loads(args) or '{}')
-	user_roles = frappe.get_all('Has Role',{'parent': frappe.session.user },['role'],pluck='role')
-	komparasi_roles = frappe.db.get_all("Role Komparasi",{"parent":"Procurement Settings"},["role","hak_akses"])
 
-	permission = None
-
-	for r in komparasi_roles:
-		if r.role in user_roles:
-			permission = r.hak_akses
-			break
+	permission = get_permission_for_komparasi()
 
 	if not args.pr_sr or not permission:
 		return {
@@ -198,10 +191,17 @@ def get_table_data(args):
 
 	workflow_state_condition = "sq.workflow_state NOT IN ('Approved','Closed')"
 	if permission != "All":
-		workflow_state_condition = f"sq.workflow_state = '{permission}'"
+		workflow_state_condition += f" sq.workflow_state = '{permission}'"
 	
 
-	where_clause = f"WHERE {workflow_state_condition} AND (sqi.material_request = %(pr_sr)s or sq.custom_material_request = %(pr_sr)s) AND sqi.item_code in ({active_items})"
+	where_clause = f"""
+		WHERE 
+			{workflow_state_condition}
+			AND sq.status <> "Expired"
+			AND (sqi.material_request = %(pr_sr)s or sq.custom_material_request = %(pr_sr)s) 
+			AND sqi.item_code in ({active_items})
+	"""
+
 	filters = {"pr_sr":args.pr_sr}
 	
 	pr_sr_items = frappe.db.get_all("Material Request Item",{'parent':args.pr_sr},'item_code',order_by="idx",pluck='item_code')
@@ -298,6 +298,12 @@ def get_table_data(args):
 		"suppliers": set([r.supplier for r in query]),
 		"data": result,
 	}
+
+def get_permission_for_komparasi():
+	user_roles = frappe.get_all('Has Role',{'parent': frappe.session.user },['role'],pluck='role')
+	komparasi_roles = frappe.db.get_all("Role Komparasi",{"parent":"Procurement Settings"},["role","hak_akses"])
+
+	return next((d.hak_akses for d in komparasi_roles if d.role in user_roles),None)
 
 @frappe.whitelist()
 def get_sq_item_details(names):

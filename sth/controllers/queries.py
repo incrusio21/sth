@@ -8,7 +8,7 @@ from frappe import scrub, unscrub
 from frappe.desk.reportview import get_filters_cond, get_match_cond
 from frappe.permissions import has_permission
 from frappe.utils import cint, nowdate, unique
-
+from sth.api import get_permission_for_komparasi
 from erpnext.controllers.queries import has_ignored_field
 
 
@@ -788,3 +788,30 @@ def contract_template_query(doctype, txt, searchfield, start, page_len, filters)
         """,
         {"txt": f"%{txt}%", "start": start, "page_len": page_len},
     )
+
+@frappe.whitelist()
+@frappe.validate_and_sanitize_search_inputs
+def komparasi_pr_sr_query(doctype, txt, searchfield, start, page_len, filters):
+	permission = get_permission_for_komparasi()
+
+	scond = " AND sq.workflow_state NOT IN ('Approved','Closed')"
+	if permission != "All" and permission:
+		scond = f" AND sq.workflow_state = {permission}"
+
+	conditions = []
+	fields = ", ".join(get_fields(doctype, ["name"]))
+	fcond = get_filters_cond(doctype, filters, conditions) if filters else ""
+	return frappe.db.sql(
+		f"""
+			select {fields} from `tabMaterial Request`
+			join `tabSupplier Quotation` sq on sq.custom_material_request = `tabMaterial Request`.name
+			where sq.status <> "Expired" 
+				AND `tabMaterial Request`.{searchfield} like %(txt)s {fcond} {scond}
+			group by `tabMaterial Request`.name
+			order by
+				(case when locate(%(_txt)s, `tabMaterial Request`.name) > 0 then locate(%(_txt)s, `tabMaterial Request`.name) else 99999 end),
+				`tabMaterial Request`.name
+			limit %(page_len)s offset %(start)s
+		""",
+		{"txt": "%%%s%%" % txt, "_txt": txt.replace("%", ""), "start": start, "page_len": 999999}
+	)
