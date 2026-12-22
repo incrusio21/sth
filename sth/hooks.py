@@ -201,9 +201,9 @@ permission_query_conditions = {
 	"Employee": "sth.custom.employee.get_permission_query_conditions",
 }
 #
-# has_permission = {
-# 	"Event": "frappe.desk.doctype.event.event.has_permission",
-# }
+has_permission = {
+	"Number Card": "sth.custom.perlu_approval.has_permission_number_card",
+}
 
 standard_queries = {
 

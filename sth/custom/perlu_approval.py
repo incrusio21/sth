@@ -5,6 +5,7 @@ from frappe import _
 from frappe.model.workflow import get_workflow, has_approval_access, is_transition_condition_satisfied
 
 METHOD_NUMBER_CARD = "sth.custom.perlu_approval.get_jumlah_perlu_approval"
+METHOD_CARD_KOMPARASI = "sth.custom.perlu_approval.get_jumlah_sq_perlu_komparasi"
 FILTERS_CONFIG_NUMBER_CARD = json.dumps(
 	[{"fieldname": "doctype", "label": "DocType", "fieldtype": "Link", "options": "DocType", "reqd": 1}]
 )
@@ -54,6 +55,16 @@ def get_jumlah_perlu_approval(filters=None):
 	}
 
 
+def get_transisi_approval(workflow, user):
+	"""Transisi workflow yang boleh dijalankan role user, selain dari state awal."""
+	roles = set(frappe.get_roles(user))
+	state_awal = workflow.states[0].state if workflow.states else None
+	return [
+		t for t in workflow.transitions
+		if t.allowed in roles and t.state != state_awal
+	]
+
+
 def get_dokumen_perlu_approval(doctype, user=None):
 	"""Dokumen yang state-nya punya transisi untuk role user, selain transisi
 	dari state awal workflow (Draft -> ajukan bukan approval)."""
@@ -62,12 +73,7 @@ def get_dokumen_perlu_approval(doctype, user=None):
 	if not workflow:
 		return []
 
-	roles = set(frappe.get_roles(user))
-	state_awal = workflow.states[0].state if workflow.states else None
-	transisi = [
-		t for t in workflow.transitions
-		if t.allowed in roles and t.state != state_awal
-	]
+	transisi = get_transisi_approval(workflow, user)
 	if not transisi:
 		return []
 
@@ -94,3 +100,47 @@ def get_dokumen_perlu_approval(doctype, user=None):
 			break
 
 	return hasil
+
+
+STATE_KOMPARASI = "Need To Compare"
+
+
+@frappe.whitelist()
+def get_jumlah_sq_perlu_komparasi(filters=None):
+	"""Method Number Card tipe Custom: Supplier Quotation berstatus Need To
+	Compare. Hanya untuk role yang memutuskannya di workflow; klik card membuka
+	halaman komparasi."""
+	if not boleh_putuskan_komparasi():
+		frappe.throw(_("Tidak punya akses ke card ini"), frappe.PermissionError)
+
+	names = frappe.get_list(
+		"Supplier Quotation",
+		filters={"workflow_state": STATE_KOMPARASI, "docstatus": 0},
+		pluck="name",
+		limit_page_length=0,
+	)
+	return {
+		"value": len(names),
+		"fieldtype": "Int",
+		"route": ["komparasi-penawaran-supplier"],
+	}
+
+
+def boleh_putuskan_komparasi(user=None):
+	"""User punya role untuk transisi dari Need To Compare di workflow aktif."""
+	user = user or frappe.session.user
+	workflow = get_workflow("Supplier Quotation")
+	if not workflow:
+		return False
+
+	return any(t.state == STATE_KOMPARASI for t in get_transisi_approval(workflow, user))
+
+
+def has_permission_number_card(doc, ptype=None, user=None):
+	"""Sembunyikan card komparasi dari selain pemutusnya, termasuk dari System
+	Manager (Administrator tetap bisa). None = ikuti pengecekan bawaan Frappe;
+	selain read tidak diubah supaya card bisa dibuat oleh System Manager."""
+	if doc.get("method") != METHOD_CARD_KOMPARASI or ptype != "read":
+		return None
+
+	return None if boleh_putuskan_komparasi(user) else False
