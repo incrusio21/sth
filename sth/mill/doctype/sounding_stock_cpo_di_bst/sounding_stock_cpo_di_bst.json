@@ -66,6 +66,7 @@
   "hasil_suhu",
   "berat_jenis_suhu",
   "video",
+  "foto_suhu",
   "section_break_hlrz",
   "tonase_sebenarnya",
   "perhitungan_stock_bst_2_tab",
@@ -85,6 +86,7 @@
   "hasil_suhu_2",
   "berat_jenis_suhu_2",
   "video_2",
+  "fts",
   "section_break_uilc",
   "tonase_sebenarnya_2",
   "amended_from"
@@ -653,6 +655,16 @@
    "fieldname": "bypass_check_data_tbs",
    "fieldtype": "Check",
    "label": "Bypass Check Data TBS"
+  },
+  {
+   "fieldname": "foto_suhu",
+   "fieldtype": "Attach Image",
+   "label": "Foto Suhu"
+  },
+  {
+   "fieldname": "fts",
+   "fieldtype": "Attach Image",
+   "label": "Foto Suhu"
   }
  ],
  "grid_page_length": 50,
@@ -664,8 +676,8 @@
    "link_fieldname": "references"
   }
  ],
- "modified": "2026-12-18 15:07:39.751902",
- "modified_by": "Administrator",
+ "modified": "2026-12-19 10:04:34.115879",
+ "modified_by": "dasrezky@gmail.com",
  "module": "Mill",
  "name": "Sounding Stock CPO di BST",
  "naming_rule": "By \"Naming Series\" field",

@@ -3,14 +3,15 @@
  "add_translate_data": 0,
  "columns": [],
  "creation": "2025-12-08 18:06:43.477030",
+ "default_report_view": 0,
  "disabled": 0,
  "docstatus": 0,
  "doctype": "Report",
  "filters": [],
- "idx": 2,
+ "idx": 6,
  "is_standard": "Yes",
  "letterhead": null,
- "modified": "2026-05-20 14:13:21.320143",
+ "modified": "2026-12-21 08:21:35.831745",
  "modified_by": "Administrator",
  "module": "HR Customize",
  "name": "Laporan Gaji Kantor",
@@ -37,6 +38,9 @@
   },
   {
    "role": "KEPALA TATA USAHA"
+  },
+  {
+   "role": "KEPALA TATA USAHA MILL"
   }
  ],
  "timeout": 0
