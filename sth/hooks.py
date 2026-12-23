@@ -504,6 +504,9 @@ doc_events = {
 			"sth.buying_sth.custom.purchase_order.set_default_waktu_penyerahan",
 			"sth.buying_sth.custom.purchase_order.update_quotation"
 		],
+		"after_insert":[
+			"sth.custom.material_request.update_pr_sr_data"
+		],
 		"validate": [
 			"sth.buying_sth.custom.purchase_order.set_sub_total",
 			"sth.custom.supplier_quotation.validate_biaya_tanpa_akun",

@@ -8,6 +8,32 @@ def update_ba_reference(doc,method):
 		elif method == "on_cancel":
 			frappe.db.set_value("Berita Acara",doc.berita_acara,"material_request","",update_modified=False)
 
+def update_pr_sr_data(doc,method=None):
+	update_po_reference(doc.items[0].material_request)
+
+def update_po_reference(material_request):
+	po_item = frappe.db.get_all("Purchase Order Item",
+		filters=[
+			["material_request","=",material_request],
+			["docstatus","!=",2]
+		],
+
+		fields=["name","item_code","qty","parent as po"]
+	)
+
+	mapped = {
+		d.name: d
+		for d in po_item
+	}
+
+	doc = frappe.get_doc("Material Request",material_request)
+
+	for row in doc.items:
+		row.po_qty = mapped[row.name].qty
+		row.purchase_order = mapped[row.name].po
+		row.db_update()
+	
+
 
 @frappe.whitelist()
 def get_material_request_items_query(doctype, txt, searchfield, start, page_len, filters):
