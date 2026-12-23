@@ -107,23 +107,43 @@ STATE_KOMPARASI = "Need To Compare"
 
 @frappe.whitelist()
 def get_jumlah_sq_perlu_komparasi(filters=None):
-	"""Method Number Card tipe Custom: Supplier Quotation berstatus Need To
-	Compare. Hanya untuk role yang memutuskannya di workflow; klik card membuka
-	halaman komparasi."""
+	"""Method Number Card tipe Custom: jumlah PR/SR yang punya Supplier Quotation
+	Need To Compare (beberapa SQ dari satu PR/SR dihitung satu). Hanya untuk role
+	yang memutuskannya di workflow; klik card membuka halaman komparasi."""
 	if not boleh_putuskan_komparasi():
 		frappe.throw(_("Tidak punya akses ke card ini"), frappe.PermissionError)
 
-	names = frappe.get_list(
-		"Supplier Quotation",
-		filters={"workflow_state": STATE_KOMPARASI, "docstatus": 0},
-		pluck="name",
-		limit_page_length=0,
-	)
 	return {
-		"value": len(names),
+		"value": len(get_pr_sr_perlu_komparasi()),
 		"fieldtype": "Int",
 		"route": ["komparasi-penawaran-supplier"],
 	}
+
+
+def get_pr_sr_perlu_komparasi():
+	"""PR/SR yang bisa dipilih di halaman komparasi. Syaratnya disamakan dengan
+	filter PR/SR halaman itu (komparasi_pr_sr_query): SQ belum Expired, PR/SR
+	sudah submit dan belum terpesan penuh."""
+	# get_list menghormati user permission (company/unit)
+	pr_sr = frappe.get_list(
+		"Supplier Quotation",
+		filters={
+			"workflow_state": STATE_KOMPARASI,
+			"docstatus": 0,
+			"status": ["!=", "Expired"],
+			"custom_material_request": ["is", "set"],
+		},
+		pluck="custom_material_request",
+		limit_page_length=0,
+	)
+	if not pr_sr:
+		return []
+
+	return frappe.get_all(
+		"Material Request",
+		filters={"name": ["in", list(set(pr_sr))], "docstatus": 1, "per_ordered": ["<", 100]},
+		pluck="name",
+	)
 
 
 def boleh_putuskan_komparasi(user=None):
