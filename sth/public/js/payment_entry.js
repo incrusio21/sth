@@ -145,6 +145,8 @@ frappe.ui.form.on("Payment Entry", {
 							},
 							() => frm.events.set_current_exchange_rate(frm, "source_exchange_rate", frm.doc.paid_from_account_currency, company_currency),
 							() => frm.events.set_current_exchange_rate(frm, "target_exchange_rate", frm.doc.paid_to_account_currency, company_currency),
+							// akun default Employee di atas tidak boleh menggantikan akun dokumennya
+							() => set_paid_to_dari_dokumen_karyawan(frm),
 						]);
 					}
 				},
@@ -904,6 +906,7 @@ frappe.ui.form.on("Payment Entry Reference", {
 		if (!row.reference_name) return;
 
 		if (row.reference_doctype !== "Ganti Rugi Lahan") {
+			set_paid_to_dari_dokumen_karyawan(frm);
 			alokasikan_baris_reference(frm, cdn);
 			return;
 		}
@@ -1468,6 +1471,35 @@ async function apply_nota_piutang(frm, nota_piutang_name) {
 			message: err.message || JSON.stringify(err),
 			indicator: "red"
 		});
+	}
+}
+
+// Field akun party di dokumen karyawan. Padanannya di server: AKUN_DOKUMEN_KARYAWAN
+// di overrides/payment_entry.py
+const AKUN_DOKUMEN_KARYAWAN = {
+	"Employee Advance": "advance_account",
+	"Expense Claim": "payable_account",
+	"Gratuity": "payable_account",
+	"Leave Encashment": "payable_account",
+};
+
+// Employee yang dipilih manual mengisi paid_to dengan akun hutang default. Begitu
+// dokumennya dipilih, paid_to mengikuti akun dokumen itu, sama dengan yang dipasang
+// server waktu disimpan (set_paid_to_dokumen_karyawan). Dokumen yang akunnya
+// berbeda-beda ditolak di server.
+async function set_paid_to_dari_dokumen_karyawan(frm) {
+	if (frm.doc.payment_type !== "Pay" || frm.doc.party_type !== "Employee") return;
+
+	const references = (frm.doc.references || []).filter((d) => d.reference_name);
+	if (!references.length || references.some((d) => !AKUN_DOKUMEN_KARYAWAN[d.reference_doctype])) return;
+
+	const { reference_doctype, reference_name } = references[0];
+	const field = AKUN_DOKUMEN_KARYAWAN[reference_doctype];
+	const r = await frappe.db.get_value(reference_doctype, reference_name, field);
+	const akun = (r.message || {})[field];
+
+	if (akun && akun !== frm.doc.paid_to) {
+		await frm.set_value("paid_to", akun);
 	}
 }
 

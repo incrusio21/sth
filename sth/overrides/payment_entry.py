@@ -35,6 +35,16 @@ from erpnext.accounts.general_ledger import (
 	process_gl_map,
 )
 
+# Field akun party di dokumen karyawan. Padanannya di form: AKUN_DOKUMEN_KARYAWAN
+# di public/js/payment_entry.js
+AKUN_DOKUMEN_KARYAWAN = {
+	"Employee Advance": "advance_account",
+	"Expense Claim": "payable_account",
+	"Gratuity": "payable_account",
+	"Leave Encashment": "payable_account",
+}
+
+
 class PaymentEntry(EmployeePaymentEntry):
 	# begin: auto-generated types
 	# This code is auto-generated. Do not modify anything in this block.
@@ -153,6 +163,7 @@ class PaymentEntry(EmployeePaymentEntry):
 		self.set_paid_to_uang_muka_po()
 		self.set_paid_to_akun_purchase_invoice()
 		self.set_paid_to_ganti_rugi_lahan()
+		self.set_paid_to_dokumen_karyawan()
 		self.set_paid_from_uang_muka_po()
 		self.reset_flag_uang_muka_terpisah()
 		self.validate_paid_amount_with_outstanding()
@@ -281,6 +292,45 @@ class PaymentEntry(EmployeePaymentEntry):
 		from sth.legal.doctype.ganti_rugi_lahan.ganti_rugi_lahan import akun_ganti_rugi_lahan
 
 		self.paid_to = akun_ganti_rugi_lahan(self.company)
+		self.paid_to_account_currency, self.paid_to_account_type = frappe.db.get_value(
+			"Account", self.paid_to, ["account_currency", "account_type"]
+		)
+
+	def set_paid_to_dokumen_karyawan(self):
+		"""Pembayaran dokumen karyawan masuk ke akun milik dokumennya.
+
+		Employee Advance memakai advance_account; Expense Claim, Gratuity, dan Leave
+		Encashment memakai payable_account, sama dengan tombol Payment di dokumennya.
+
+		Handler party di form mengisi paid_to dengan akun hutang default Employee, jadi
+		PE yang employee dan dokumennya dipilih manual mendebit akun yang salah.
+		"""
+		if self.payment_type != "Pay" or self.party_type != "Employee":
+			return
+
+		references = [d for d in self.get("references") if d.reference_name]
+		if not references or any(d.reference_doctype not in AKUN_DOKUMEN_KARYAWAN for d in references):
+			return
+
+		akun = {
+			d.reference_name: frappe.db.get_value(
+				d.reference_doctype, d.reference_name, AKUN_DOKUMEN_KARYAWAN[d.reference_doctype]
+			)
+			for d in references
+		}
+		akun_unik = set(akun.values()) - {None, ""}
+		if len(akun_unik) > 1:
+			frappe.throw(
+				_("Dokumen karyawan dalam satu Payment Entry harus satu akun. Akun yang berbeda: {0}").format(
+					"<br>".join(f"{nama}: {acc or '-'}" for nama, acc in sorted(akun.items()))
+				),
+				title=_("Akun Berbeda"),
+			)
+
+		if not akun_unik or self.paid_to in akun_unik:
+			return
+
+		self.paid_to = akun_unik.pop()
 		self.paid_to_account_currency, self.paid_to_account_type = frappe.db.get_value(
 			"Account", self.paid_to, ["account_currency", "account_type"]
 		)
