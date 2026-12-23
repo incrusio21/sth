@@ -334,7 +334,8 @@ function btn_get_material_request(frm) {
                 },
                 filter_child: [
                     ["item_status", "!=", "Rejected"],
-                    ["ordered_qty", "=", 0]
+                    ["ordered_qty", "=", 0],
+                    ["purchase_order", "is", "not set"]
                 ]
             }, (doc) => {
                 frm.trigger('calculate_totals')
