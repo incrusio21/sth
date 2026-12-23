@@ -18,7 +18,7 @@ def update_po_reference(material_request):
 			["docstatus","!=",2]
 		],
 
-		fields=["name","item_code","qty","parent as po"]
+		fields=["material_request_item as name","item_code","qty","parent as po"]
 	)
 
 	mapped = {
