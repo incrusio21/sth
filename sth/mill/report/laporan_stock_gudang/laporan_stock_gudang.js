@@ -21,7 +21,7 @@ frappe.query_reports["Laporan Stock Gudang"] = {
 				return {
 					filters: {
 						company: company,
-						mill: 1,
+						// mill: 1,
 					},
 				};
 			},
@@ -44,6 +44,15 @@ frappe.query_reports["Laporan Stock Gudang"] = {
 			label: __("Gudang"),
 			fieldtype: "Link",
 			options: "Warehouse",
+			get_query: function () {
+				let unit = frappe.query_report.get_filter_value("unit");
+
+				return {
+					filters: {
+						unit: unit,
+					},
+				};
+			},
 		},
 		{
 			fieldname: "periode",
