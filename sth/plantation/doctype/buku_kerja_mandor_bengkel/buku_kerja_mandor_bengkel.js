@@ -10,3 +10,34 @@ frappe.ui.form.on("Buku Kerja Mandor Bengkel", {
     });
   },
 });
+
+frappe.ui.form.on("Detail Transaksi Employee", {
+  async employee(frm, cdt, cdn) {
+    let row = locals[cdt][cdn];
+
+    if (!row.employee) return;
+
+    const emp = await frappe.db.get_value(
+      "Employee",
+      row.employee,
+      "designation"
+    );
+
+    if (!emp.message?.designation) return;
+
+    const des = await frappe.db.get_value(
+      "Designation",
+      emp.message.designation,
+      "designation_name"
+    );
+
+    if (des.message) {
+      await frappe.model.set_value(
+        cdt,
+        cdn,
+        "jbtn",
+        des.message.designation_name
+      );
+    }
+  }
+});
