@@ -67,13 +67,16 @@ def get_transisi_approval(workflow, user):
 
 def get_dokumen_perlu_approval(doctype, user=None):
 	"""Dokumen yang state-nya punya transisi untuk role user, selain transisi
-	dari state awal workflow (Draft -> ajukan bukan approval)."""
+	dari state awal workflow (Draft -> ajukan bukan approval). State dengan
+	docstatus 1 (sudah submit) tidak dihitung."""
 	user = user or frappe.session.user
 	workflow = get_workflow(doctype)
 	if not workflow:
 		return []
 
-	transisi = get_transisi_approval(workflow, user)
+	# doc_status di Workflow Document State bertipe Select, nilainya string
+	state_draft = {s.state for s in workflow.states if frappe.utils.cint(s.doc_status) == 0}
+	transisi = [t for t in get_transisi_approval(workflow, user) if t.state in state_draft]
 	if not transisi:
 		return []
 
@@ -81,7 +84,7 @@ def get_dokumen_perlu_approval(doctype, user=None):
 	# get_list menghormati user permission (company/unit) seperti list view
 	docs = frappe.get_list(
 		doctype,
-		filters={state_field: ["in", list({t.state for t in transisi})], "docstatus": ["<", 2]},
+		filters={state_field: ["in", list({t.state for t in transisi})], "docstatus": 0},
 		fields=["name", "owner", state_field],
 		order_by="modified desc",
 		limit_page_length=0,
