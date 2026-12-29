@@ -3,6 +3,7 @@
  "add_translate_data": 0,
  "columns": [],
  "creation": "2025-08-22 14:20:58.150335",
+ "default_report_view": 0,
  "disabled": 0,
  "docstatus": 0,
  "doctype": "Report",
@@ -10,7 +11,7 @@
  "idx": 5,
  "is_standard": "Yes",
  "letterhead": null,
- "modified": "2026-05-22 16:31:06.979020",
+ "modified": "2026-12-23 17:18:56.005520",
  "modified_by": "Administrator",
  "module": "Plantation",
  "name": "Rekap Budget Tahunan",
@@ -61,6 +62,9 @@
   },
   {
    "role": "HEAD PLANTATION"
+  },
+  {
+   "role": "SENIOR ESTATE MANAGER"
   }
  ],
  "timeout": 0
