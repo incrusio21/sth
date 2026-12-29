@@ -3,6 +3,7 @@
 
 import frappe
 from frappe import _
+from frappe.utils import cint
 
 
 @frappe.whitelist()
@@ -44,6 +45,35 @@ def get_station_accounts(stasiun: str, company: str) -> list[str]:
 	Alasannya sama dengan get_kegiatan_accounts: satu stasiun berisi baris banyak company dan unit.
 	"""
 	return _get_company_accounts("Station Master", "Station Procurement Settings", stasiun, company)
+
+
+@frappe.whitelist()
+@frappe.validate_and_sanitize_search_inputs
+def account_by_kepala_query(doctype, txt, searchfield, start, page_len, filters):
+	"""Dropdown Account yang nomornya berawalan salah satu kepala akun, mis. "71, 8".
+
+	Dibuat sebagai query karena filter bawaan link field hanya bisa DAN, sedangkan
+	"berawalan 71 atau 8" butuh ATAU. Memakai get_list supaya User Permission tetap berlaku.
+	"""
+	filters = filters or {}
+	kepala = [k.strip() for k in (filters.get("kepala_akun") or "").split(",") if k.strip()]
+	if not kepala:
+		return []
+
+	kondisi = {"is_group": 0, "disabled": 0, "name": ["like", f"%{txt}%"]}
+	if filters.get("company"):
+		kondisi["company"] = filters.get("company")
+
+	return frappe.get_list(
+		"Account",
+		filters=kondisi,
+		or_filters=[["account_number", "like", f"{k}%"] for k in kepala],
+		fields=["name"],
+		order_by="account_number, name",
+		limit_start=cint(start),
+		limit_page_length=cint(page_len),
+		as_list=True,
+	)
 
 
 def _get_company_accounts(doctype: str, child_doctype: str, name: str, company: str) -> list[str]:

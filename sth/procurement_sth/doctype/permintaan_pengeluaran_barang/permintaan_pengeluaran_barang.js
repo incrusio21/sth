@@ -85,10 +85,6 @@ frappe.ui.form.on("Permintaan Pengeluaran Barang", {
         // Filter account per baris — membaca dari cache _row_account_filters
         frm.set_query("account", "items", function (doc, cdt, cdn) {
             const cached = _row_account_filters[cdn];
-            // Frappe mengubah isi filter berbentuk array (is_group 0 → "No"), jadi kirim salinannya.
-            if (cached && Array.isArray(cached.filters)) {
-                return { filters: cached.filters.map((f) => [...f]) };
-            }
             if (cached) return cached;
             return {
                 filters: {
@@ -195,8 +191,8 @@ frappe.ui.form.on('Permintaan Pengeluaran Barang Item', {
     kegiatan(frm, cdt, cdn) {
         const row = locals[cdt][cdn];
         const sub_unit = (row.sub_unit || "").trim();
-        if (!["MILL", "KANTOR"].includes(sub_unit)) {
-            apply_account_filter_traksi_or_kegiatan(frm, cdt, cdn);
+        if (sub_unit !== "MILL") {
+            apply_account_filter_from_divisi(frm, cdt, cdn);
         }
     }
 });
@@ -331,7 +327,6 @@ function apply_divisi_rules(frm, cdt, cdn) {
 
             if (bengkel) {
                 toggle_kendaraan_readonly(frm, cdn, true);
-                apply_account_filter_by_account_number(frm, cdt, cdn, ['4111003', '4111004']);
             }
         });
 
@@ -424,53 +419,48 @@ function resolve_account_filter(frm, cdt, cdn) {
         } else {
             apply_account_filter_from_station(frm, cdt, cdn);
         }
-    } else if (sub_unit === "KANTOR") {
-        apply_account_filter_by_prefix(frm, cdt, cdn, "71");
     } else if (sub_unit === "BIBITAN") {
         apply_account_filter_from_bibitan_settings(frm, cdt, cdn);
-    } else if (sub_unit.includes("BENGKEL")) {
-        apply_account_filter_by_account_number(frm, cdt, cdn, ["4111003", "4111004"]);
     } else {
-        apply_account_filter_traksi_or_kegiatan(frm, cdt, cdn);
+        apply_account_filter_from_divisi(frm, cdt, cdn);
     }
 }
 
-// ─── Helper: Divisi bercentang Traksi → akun kepala 41 & 42, selain itu dari Kegiatan ─
-// Dikenali dari centang Traksi, bukan nama: nama divisi traksi tiap PT berbeda
-// (TRAKSI-TPRE, WMNETRK, dst).
-function apply_account_filter_traksi_or_kegiatan(frm, cdt, cdn) {
+// ─── Helper: filter dari centang Divisi (bengkel/traksi/kantor), selain itu dari Kegiatan ─
+// Dikenali dari centang, bukan nama: nama divisi tiap PT berbeda
+// (TRAKSI-TPRE, WMNE-TRK, KANTOR AGHO, WMNE-KTR, dst).
+function apply_account_filter_from_divisi(frm, cdt, cdn) {
     const sub_unit = locals[cdt][cdn].sub_unit;
     if (!sub_unit) {
         apply_account_filter_from_kegiatan(frm, cdt, cdn);
         return;
     }
 
-    frappe.db.get_value('Divisi', sub_unit, 'traksi').then(({ message }) => {
+    frappe.db.get_value('Divisi', sub_unit, ['bengkel', 'traksi', 'kantor']).then(({ message }) => {
         // Baris dihapus atau sub_unit sudah diganti selagi menunggu jawaban server.
         const row = locals[cdt] && locals[cdt][cdn];
         if (!row || row.sub_unit !== sub_unit) return;
 
-        if (message && message.traksi) {
-            apply_account_filter_traksi(frm, cdn);
+        const { bengkel, traksi, kantor } = message || {};
+        if (bengkel) {
+            apply_account_filter_by_account_number(frm, cdt, cdn, ["4111003", "4111004"]);
+        } else if (traksi) {
+            apply_account_filter_by_kepala(frm, cdn, ["41", "42"]);
+        } else if (kantor) {
+            apply_account_filter_by_kepala(frm, cdn, ["71", "8"]);
         } else {
             apply_account_filter_from_kegiatan(frm, cdt, cdn);
         }
     });
 }
 
-function apply_account_filter_traksi(frm, cdn) {
-    const filters = [
-        // account_number bertipe teks: "41" s.d. sebelum "43" = semua yang berawalan 41 atau 42.
-        ["Account", "account_number", ">=", "41"],
-        ["Account", "account_number", "<", "43"],
-        ["Account", "is_group", "=", 0],
-    ];
-    if (frm.doc.pt_pemilik_barang) {
-        filters.push(["Account", "company", "=", frm.doc.pt_pemilik_barang]);
-    }
-    _row_account_filters[cdn] = { filters };
+function apply_account_filter_by_kepala(frm, cdn, kepala) {
+    _row_account_filters[cdn] = {
+        query: "sth.procurement_sth.utils.account_by_kepala_query",
+        filters: { company: frm.doc.pt_pemilik_barang, kepala_akun: kepala.join(", ") },
+    };
     frappe.show_alert({
-        message: __("Filter <b>Account</b> menampilkan semua akun berawalan <b>41</b> dan <b>42</b>."),
+        message: __("Filter <b>Account</b> menampilkan semua akun berawalan <b>") + kepala.join(__("</b> dan <b>")) + "</b>.",
         indicator: "blue",
     });
 }
