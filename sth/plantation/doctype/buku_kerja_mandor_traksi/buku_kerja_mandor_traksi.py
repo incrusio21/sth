@@ -3,6 +3,7 @@
 
 import json
 import frappe
+from frappe import _
 from frappe.utils import cstr, floor, flt, get_datetime, sbool
 from frappe.query_builder.functions import IfNull
 
@@ -223,9 +224,13 @@ class BukuKerjaMandorTraksi(BukuKerjaMandorController):
 		return list(dict.fromkeys(k for k in kegiatan if k))
 
 	def on_submit(self):
+		self.validate_hasil_kerja()
 		super().on_submit()
 		# self.make_gl_entry()
 
+	def validate_hasil_kerja(self):
+		if not self.hasil_kerja:
+			frappe.throw(_("Plase Set Employee in Hasil Kerja before Submit"))
 	def on_cancel(self):
 		super().on_cancel()
 		# self.make_gl_entry()
