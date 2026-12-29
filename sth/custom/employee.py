@@ -181,21 +181,12 @@ def set_coa_stasiun(self, method=None):
 
 # Token api@sth.com dipakai sistem luar yang memanggil GET /api/resource/Employee
 # tanpa bisa mengubah parameter request, jadi penyaringan dilakukan di server:
-# hanya karyawan yang punya jabatan, dari empat company berikut (dicari lewat abbr).
+# hanya karyawan yang punya jabatan, dari semua company.
 API_EMPLOYEE_USER = "api@sth.com"
-API_EMPLOYEE_COMPANY_ABBR = ("TML", "APTP", "WUL", "AK")
 
 def get_permission_query_conditions(user=None):
 	user = user or frappe.session.user
 	if user != API_EMPLOYEE_USER:
 		return ""
 
-	companies = frappe.get_all(
-		"Company", filters={"abbr": ["in", API_EMPLOYEE_COMPANY_ABBR]}, pluck="name"
-	)
-	if not companies:
-		return "1=0"
-
-	return "ifnull(`tabEmployee`.designation, '') != '' and `tabEmployee`.company in ({})".format(
-		", ".join(frappe.db.escape(c) for c in companies)
-	)
+	return "ifnull(`tabEmployee`.designation, '') != ''"
