@@ -38,6 +38,7 @@ frappe.ui.form.on("Material Request", {
             frm.set_query("item_code", "items", sth.queries.item_by_subtype)
         })
 
+        frm.set_query("unit", (doc) => ({ filters: { company: doc.company } }))
         frm.set_query("divisi", sth.queries.divisi)
         frm.trigger('refresh_read_only_fields')
         if (frm.doc.docstatus == 1) {
