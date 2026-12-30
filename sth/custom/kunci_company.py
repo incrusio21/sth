@@ -2,8 +2,9 @@
 # See license.txt
 """Kunci input per company, untuk site yang company-nya sudah pindah ke server lain.
 
-Aktif hanya kalau site_config.json berisi daftar `company_dikunci`; site lain tidak terpengaruh.
-Pesannya bisa dilengkapi alamat baru lewat `company_dikunci_alamat`.
+Aktif hanya kalau site_config.json berisi `company_dikunci`; site lain tidak terpengaruh.
+Isinya pasangan company dan alamat barunya, karena tujuan pindahnya bisa berbeda:
+{"PT. TRIMITRA LESTARI": "palmerp.sthgroup.com"}
 """
 
 import frappe
@@ -19,7 +20,7 @@ def tolak_company_terkunci(doc, method=None):
 	if company not in terkunci:
 		return
 
-	alamat = frappe.conf.get("company_dikunci_alamat")
+	alamat = terkunci[company]
 	pesan = _("Data {0} sudah pindah, jadi tidak bisa diinput atau diubah di sini.").format(frappe.bold(company))
 	if alamat:
 		pesan += " " + _("Silakan input di {0}.").format(frappe.bold(alamat))

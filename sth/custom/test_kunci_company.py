@@ -10,7 +10,9 @@ from frappe.tests.utils import FrappeTestCase
 from sth.custom import kunci_company
 
 PINDAH = "PT. TRIMITRA LESTARI"
-TETAP = "PT. KALIMANTAN AGUNG LESTARI"
+PINDAH_LAIN = "PT. KALIMANTAN AGUNG LESTARI"
+TETAP = "PT. BATUBARA JAMBI LESTARI"
+DIKUNCI = {PINDAH: "alamat-baru", PINDAH_LAIN: "alamat-kal"}
 
 
 def dokumen(unit_options="Unit", **isi):
@@ -20,9 +22,9 @@ def dokumen(unit_options="Unit", **isi):
 
 
 class TestKunciCompany(FrappeTestCase):
-	def jalankan(self, doc, terkunci=(PINDAH,), terjadwal=False):
+	def jalankan(self, doc, terkunci=None, terjadwal=False):
 		with (
-			patch.dict(frappe.local.conf, {"company_dikunci": list(terkunci), "company_dikunci_alamat": "alamat-baru"}),
+			patch.dict(frappe.local.conf, {"company_dikunci": DIKUNCI if terkunci is None else terkunci}),
 			patch.object(kunci_company, "_pekerjaan_terjadwal", return_value=terjadwal),
 			patch.object(kunci_company.frappe, "get_cached_value", return_value=PINDAH),
 		):
@@ -32,11 +34,15 @@ class TestKunciCompany(FrappeTestCase):
 		with self.assertRaisesRegex(frappe.ValidationError, "alamat-baru"):
 			self.jalankan(dokumen(company=PINDAH))
 
+	def test_alamat_mengikuti_company(self):
+		with self.assertRaisesRegex(frappe.ValidationError, "alamat-kal"):
+			self.jalankan(dokumen(company=PINDAH_LAIN))
+
 	def test_company_lain_tetap_bisa(self):
 		self.jalankan(dokumen(company=TETAP))
 
 	def test_site_tanpa_daftar_tidak_terpengaruh(self):
-		self.jalankan(dokumen(company=PINDAH), terkunci=())
+		self.jalankan(dokumen(company=PINDAH), terkunci={})
 
 	def test_dokumen_tanpa_company_dibaca_dari_unit(self):
 		self.assertRaises(frappe.ValidationError, self.jalankan, dokumen(unit="TPRE"))
