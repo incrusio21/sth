@@ -285,11 +285,18 @@ doc_events = {
 	},
 	# untuk kriteria upload
 	"*": {
+		# company yang sudah pindah server, hanya aktif kalau diisi di site_config
+		"before_validate": "sth.custom.kunci_company.tolak_company_terkunci",
+		"before_cancel": "sth.custom.kunci_company.tolak_company_terkunci",
+		"before_update_after_submit": "sth.custom.kunci_company.tolak_company_terkunci",
 		"after_insert": "sth.custom.api.approve_api",
 		"on_update": "sth.finance_sth.doctype.kriteria_dokumen_finance.kriteria_dokumen_finance.create_kriteria_upload_document",
 		"validate": "sth.finance_sth.doctype.kriteria_dokumen_finance.kriteria_dokumen_finance.validate_mandatory_document_workflow",
 		"before_submit": "sth.finance_sth.doctype.kriteria_dokumen_finance.kriteria_dokumen_finance.validate_mandatory_document",
-		"on_trash": "sth.finance_sth.doctype.kriteria_dokumen_finance.kriteria_dokumen_finance.delete_kriteria_upload_document",
+		"on_trash": [
+			"sth.custom.kunci_company.tolak_company_terkunci",
+			"sth.finance_sth.doctype.kriteria_dokumen_finance.kriteria_dokumen_finance.delete_kriteria_upload_document",
+		],
 		"on_submit":"sth.custom.payment_entry.check_payment_notification"
 	},
 
