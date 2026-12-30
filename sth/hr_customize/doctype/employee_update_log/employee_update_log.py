@@ -288,7 +288,7 @@ def repost_employee_property(doc):
 		employee = update_employee_work_history(employee, history, date=doc.posting_date)
 		if doc.new_company and doc.company != doc.new_company:
 			employee.company = doc.new_company
-			employee.date_of_joining = doc.transfer_date
+			# date_of_joining sengaja tidak diubah: masa kerja berlanjut saat mutasi antar PT.
 
 		employee.save()
 	
