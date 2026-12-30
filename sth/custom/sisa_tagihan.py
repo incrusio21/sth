@@ -285,12 +285,13 @@ REFERENSI = {
 	"Sales Invoice": [
 		frappe._dict(field="dn_detail", source="Delivery Note", basis="qty"),
 	],
-	# qty Surat Jalan ada di kolom "jumlah"
+	# qty Surat Jalan ada di kolom "jumlah". Satuannya bisa beda dari sumbernya dan
+	# tidak punya stock_qty, jadi keduanya dikali conversion_factor (pakai_faktor).
 	"Surat Jalan": [
-		frappe._dict(field="po_detail", source="Purchase Order", basis="qty", qty="jumlah"),
+		frappe._dict(field="po_detail", source="Purchase Order", basis="qty", qty="jumlah", pakai_faktor=True),
 		frappe._dict(
 			field="ppb_detail", source="Permintaan Pengeluaran Barang", basis="qty", qty="jumlah",
-			source_qty="jumlah", company_field="pt_pemilik_barang",
+			source_qty="jumlah", company_field="pt_pemilik_barang", pakai_faktor=True,
 		),
 	],
 }
@@ -310,7 +311,18 @@ def _baris_sumber(e, filters):
 	fields = ["name", "parent", source_qty]
 	if frappe.db.has_column(source_child, "rate"):
 		fields.append("rate")
-	return {d.name: d for d in frappe.get_all(source_child, filters=filters, fields=fields)}
+	if e.get("pakai_faktor"):
+		fields.append("conversion_factor")
+
+	rows = frappe.get_all(source_child, filters=filters, fields=fields)
+	if e.get("pakai_faktor"):
+		for d in rows:
+			d[source_qty] = flt(d[source_qty]) * _faktor(d)
+	return {d.name: d for d in rows}
+
+
+def _faktor(row):
+	return flt(row.get("conversion_factor")) or 1
 
 
 def _referensi(target_doctype):
@@ -323,8 +335,9 @@ def _qty_tertagih(target_doctype, e, source_rows, exclude):
 	"""{detail sumber: qty yang sudah ditarik ke target_doctype} dalam satuan e.basis."""
 	qty, _source_qty = _kolom_qty(e)
 	if qty != "qty":
+		faktor = " * IFNULL(NULLIF(ii.conversion_factor, 0), 1)" if e.get("pakai_faktor") else ""
 		rows = _tertagih(
-			f"{target_doctype} Item", target_doctype, e.field, f"SUM(ii.`{qty}`) AS qty",
+			f"{target_doctype} Item", target_doctype, e.field, f"SUM(ii.`{qty}`{faktor}) AS qty",
 			list(source_rows), exclude,
 		)
 		return {r.detail: flt(r.qty) for r in rows}
@@ -359,10 +372,10 @@ def batasi_ke_sisa(doc, exclude=None):
 			detail = r.get(e.field)
 			if detail not in sisa:
 				continue
-			faktor = (flt(r.get("conversion_factor")) or 1) if e.basis == "stock_qty" else 1
+			faktor = _faktor(r) if e.basis == "stock_qty" or e.get("pakai_faktor") else 1
 			qty_baris = flt(r.get(qty_field)) * faktor
 			boleh = max(flt(sisa[detail], 9), 0)
-			if qty_baris > 0 and qty_baris > boleh:
+			if qty_baris > 0 and flt(qty_baris, 9) > boleh:
 				berubah = True
 				_set_qty(r, boleh / faktor, qty_field)
 				if boleh <= 0:

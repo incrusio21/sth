@@ -3,7 +3,12 @@
 
 import frappe
 from frappe import _
-from frappe.utils import cint
+from frappe.utils import cint, flt
+
+from erpnext.stock.doctype.item.item import get_uom_conv_factor
+
+# Selisih yang dianggap pembulatan waktu membandingkan jumlah dalam satuan stok.
+TOLERANSI_JUMLAH = 1e-6
 
 
 @frappe.whitelist()
@@ -92,4 +97,47 @@ def _get_company_accounts(doctype: str, child_doctype: str, name: str, company: 
 		pluck="account",
 		distinct=True,
 		order_by="account",
+	)
+
+
+def faktor_konversi(row):
+	"""Isi satuan stok per satuan baris. Baris sebelum field ini ada selalu
+	memakai satuan stok, jadi yang kosong berarti 1."""
+	return flt(row.get("conversion_factor")) or 1
+
+
+def jumlah_stok(row, fieldname="jumlah"):
+	return flt(row.get(fieldname)) * faktor_konversi(row)
+
+
+def isi_faktor_konversi(doc):
+	"""Isi conversion_factor tiap baris dari satuannya.
+
+	Satuan tanpa konversi ditolak. ERPNext menganggapnya 1, yang di sini berarti
+	1 KG keluar dari gudang sebagai 1 BUTIR.
+	"""
+	for row in doc.items:
+		if not row.kode_barang:
+			continue
+
+		stock_uom = frappe.get_cached_value("Item", row.kode_barang, "stock_uom")
+		row.satuan = row.satuan or stock_uom
+		row.conversion_factor = 1 if row.satuan == stock_uom else _cari_faktor(row.kode_barang, row.satuan, stock_uom)
+
+		if not row.conversion_factor:
+			frappe.throw(
+				_("Baris {0}: satuan {1} tidak punya konversi di master barang {2}.").format(
+					row.idx, frappe.bold(row.satuan), frappe.bold(row.kode_barang)
+				)
+			)
+
+
+def _cari_faktor(item_code, satuan, stock_uom):
+	return flt(
+		frappe.db.get_value(
+			"UOM Conversion Detail",
+			{"parenttype": "Item", "parent": item_code, "uom": satuan},
+			"conversion_factor",
+		)
+		or get_uom_conv_factor(satuan, stock_uom)
 	)

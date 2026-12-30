@@ -8,6 +8,7 @@
  "field_order": [
   "kode_barang",
   "satuan",
+  "conversion_factor",
   "jumlah",
   "jumlah_saat_ini",
   "sub_unit",
@@ -48,6 +49,7 @@
   {
    "columns": 1,
    "fetch_from": "kode_barang.stock_uom",
+   "fetch_if_empty": 1,
    "fieldname": "satuan",
    "fieldtype": "Link",
    "in_list_view": 1,
@@ -159,13 +161,21 @@
    "fieldtype": "Select",
    "label": "Tipe Asset",
    "options": "Alat Berat Dan Kendaraan\nMill Machine"
+  },
+  {
+   "fieldname": "conversion_factor",
+   "fieldtype": "Float",
+   "label": "Faktor Konversi",
+   "precision": "9",
+   "print_hide": 1,
+   "read_only": 1
   }
  ],
  "grid_page_length": 50,
  "index_web_pages_for_search": 1,
  "istable": 1,
  "links": [],
- "modified": "2026-08-06 10:05:55.785096",
+ "modified": "2026-12-30 12:00:00.000000",
  "modified_by": "Administrator",
  "module": "Procurement STH",
  "name": "Permintaan Pengeluaran Barang Item",

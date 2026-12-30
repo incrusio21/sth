@@ -4,7 +4,12 @@
 import frappe
 from frappe.model.document import Document
 from sth.controllers.queries import get_fields
-from sth.procurement_sth.utils import get_cost_center_from_divisi
+from sth.procurement_sth.utils import (
+	TOLERANSI_JUMLAH,
+	get_cost_center_from_divisi,
+	isi_faktor_konversi,
+	jumlah_stok,
+)
 from frappe.desk.reportview import get_filters_cond
 from frappe.utils import flt
 
@@ -13,6 +18,7 @@ class PermintaanPengeluaranBarang(Document):
 		self.db_set("status","Draft")
 
 	def validate(self):
+		isi_faktor_konversi(self)
 		self.validate_stock()
 		self.isi_cost_center()
 		# if len(self.items) > 1:
@@ -52,7 +58,7 @@ class PermintaanPengeluaranBarang(Document):
 				"Bin", {"warehouse": self.gudang, "item_code": row.kode_barang}, "actual_qty"
 			))
 			kebutuhan.setdefault(row.kode_barang, [0, row.jumlah_saat_ini])
-			kebutuhan[row.kode_barang][0] += flt(row.jumlah)
+			kebutuhan[row.kode_barang][0] += jumlah_stok(row)
 
 		# Permintaan dari RKH tetap disimpan walau stoknya kurang — RKH-nya tidak
 		# boleh tertahan karena gudang. Stoknya baru ditagih waktu submit.
@@ -60,7 +66,7 @@ class PermintaanPengeluaranBarang(Document):
 			return
 
 		for kode_barang, (jumlah, stok) in kebutuhan.items():
-			if jumlah > stok:
+			if jumlah > stok + TOLERANSI_JUMLAH:
 				frappe.throw(f'Barang {kode_barang} tidak cukup stock untuk dikeluarkan')
 
 	def update_outgoing_percentage(self):
@@ -71,7 +77,8 @@ class PermintaanPengeluaranBarang(Document):
 			qty += row.jumlah
 			out_qty += row.jumlah_keluar
 		
-		outgoing_percent = out_qty/qty * 100
+		# dibulatkan supaya sisa pecahan konversi satuan tetap terbaca 100%
+		outgoing_percent = flt(out_qty/qty * 100, 6)
 
 		self.db_set("outgoing",outgoing_percent)
 

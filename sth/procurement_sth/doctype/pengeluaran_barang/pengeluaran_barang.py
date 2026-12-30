@@ -4,11 +4,19 @@
 import frappe
 from frappe.model.document import Document
 from frappe.model.mapper import get_mapped_doc
+from frappe.utils import flt
 
-from sth.procurement_sth.utils import get_cost_center_from_divisi
+from sth.procurement_sth.utils import (
+	TOLERANSI_JUMLAH,
+	faktor_konversi,
+	get_cost_center_from_divisi,
+	isi_faktor_konversi,
+	jumlah_stok,
+)
 
 class PengeluaranBarang(Document):
 	def validate(self):
+		isi_faktor_konversi(self)
 		self.validate_qty()
 		akun_expense = ""
 		procurement_settings = frappe.get_single("Procurement Settings")
@@ -59,27 +67,39 @@ class PengeluaranBarang(Document):
 		self.cancel_permintaan_pengeluaran()
 
 	def validate_qty(self):
+		"""Dibandingkan dalam satuan stok: satuan barisnya boleh beda dari permintaan."""
 		for row in self.items:
-			jumlah_permintaan,jumlah_keluar = frappe.db.get_value("Permintaan Pengeluaran Barang Item",row.reference,["jumlah","jumlah_keluar"])
+			permintaan = self.baris_permintaan(row)
+			sisa = (flt(permintaan.jumlah) - flt(permintaan.jumlah_keluar)) * faktor_konversi(permintaan)
+
+			if jumlah_stok(row) > sisa + TOLERANSI_JUMLAH:
+				frappe.throw((f"Jumlah barang melebihi permintaan: {row.jumlah} {row.satuan}"))
 			
-			if row.jumlah > jumlah_permintaan - jumlah_keluar:
-				frappe.throw((f"Jumlah barang melebihi permintaan: {row.jumlah}"))
-			
-			if row.jumlah > row.jumlah_saat_ini:
-				frappe.throw((f"Jumlah barang {row.item_name} melebihi stock saat ini: {row.jumlah_saat_ini - row.jumlah}"))
+			if jumlah_stok(row) > flt(row.jumlah_saat_ini) + TOLERANSI_JUMLAH:
+				frappe.throw((f"Jumlah barang {row.item_name} melebihi stock saat ini: {row.jumlah_saat_ini}"))
+
+	def baris_permintaan(self, row):
+		return frappe.db.get_value(
+			"Permintaan Pengeluaran Barang Item", row.reference,
+			["jumlah", "jumlah_keluar", "conversion_factor"], as_dict=True
+		)
 
 	def update_items_out(self):
-		for row in self.items:
-			jumlah_keluar = frappe.db.get_value("Permintaan Pengeluaran Barang Item",row.reference,"jumlah_keluar")
-			frappe.db.set_value("Permintaan Pengeluaran Barang Item",row.reference,"jumlah_keluar",jumlah_keluar + row.jumlah,update_modified=False)
-		
-		frappe.get_doc("Permintaan Pengeluaran Barang",self.no_permintaan_pengeluaran).update_status()
+		self.geser_jumlah_keluar(1)
 
 	def cancel_permintaan_pengeluaran(self):
+		self.geser_jumlah_keluar(-1)
+
+	def geser_jumlah_keluar(self, arah):
+		"""jumlah_keluar dicatat dalam satuan baris permintaannya."""
 		for row in self.items:
-			jumlah_keluar = frappe.db.get_value("Permintaan Pengeluaran Barang Item",row.reference,"jumlah_keluar")
-			frappe.db.set_value("Permintaan Pengeluaran Barang Item",row.reference,"jumlah_keluar",jumlah_keluar - row.jumlah,update_modified=False)
-		
+			permintaan = self.baris_permintaan(row)
+			keluar = jumlah_stok(row) / faktor_konversi(permintaan)
+			frappe.db.set_value(
+				"Permintaan Pengeluaran Barang Item", row.reference, "jumlah_keluar",
+				flt(flt(permintaan.jumlah_keluar) + arah * keluar, 9), update_modified=False
+			)
+
 		frappe.get_doc("Permintaan Pengeluaran Barang",self.no_permintaan_pengeluaran).update_status()
 
 	def update_return_percentage(self):
@@ -90,7 +110,7 @@ class PengeluaranBarang(Document):
 			qty += row.jumlah
 			return_qty += row.jumlah_retur
 		
-		return_percent = return_qty/qty * 100
+		return_percent = flt(return_qty/qty * 100, 6)
 
 		self.db_set("return_percentage",return_percent)
 
@@ -100,7 +120,7 @@ class PengeluaranBarang(Document):
 		if not self.validate_document_permintaan():
 			return
 
-		items = frappe.get_all("Permintaan Pengeluaran Barang Item",{"parent":self.no_permintaan_pengeluaran},["kode_barang","satuan","(jumlah - jumlah_keluar) as jumlah","jumlah_saat_ini","tipe_asset","kendaraan","km","kegiatan","nama_kegiatan","sub_unit","stasiun","blok","name as reference","project","account"])
+		items = frappe.get_all("Permintaan Pengeluaran Barang Item",{"parent":self.no_permintaan_pengeluaran},["kode_barang","satuan","conversion_factor","(jumlah - jumlah_keluar) as jumlah","jumlah_saat_ini","tipe_asset","kendaraan","km","kegiatan","nama_kegiatan","sub_unit","stasiun","blok","name as reference","project","account"])
 
 		for row in items:
 			child = self.append("items",row)
@@ -203,7 +223,8 @@ def get_report_pemakaian_material(kode_barang):
 
 	return frappe.db.sql("""
 		SELECT pb.name as no_transaksi, pb.tanggal , pb.gudang, pbi.sub_unit ,"" as alokasi, pbi.kendaraan ,"" as pengguna,
-		pbi.kode_barang, pbi.item_name as nama_barang,pbi.km ,pbi.jumlah ,i.kode_kelompok_barang ,i.kode_sub_kelompok_barang ,
+		pbi.kode_barang, pbi.item_name as nama_barang,pbi.km ,
+		pbi.jumlah * IFNULL(NULLIF(pbi.conversion_factor, 0), 1) as jumlah ,i.kode_kelompok_barang ,i.kode_sub_kelompok_barang ,
 		i.nama_sub_kelompok_barang ,ig.item_group_name as kelompok_barang
 		FROM `tabPengeluaran Barang` pb
 		JOIN `tabPengeluaran Barang Item` pbi on pbi.parent  = pb.name 

@@ -5,9 +5,12 @@ import frappe
 from frappe.model.document import Document
 from frappe.model.mapper import get_mapped_doc
 
+from sth.procurement_sth.utils import isi_faktor_konversi
+
 
 class SuratJalan(Document):
     def validate(self):
+        isi_faktor_konversi(self)
         self.set_user_from_penerima()
 
     def on_submit(self):

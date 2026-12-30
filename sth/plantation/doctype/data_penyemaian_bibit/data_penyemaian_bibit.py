@@ -3,7 +3,8 @@
 
 import frappe
 from frappe.utils import flt
-from frappe.query_builder.functions import Sum
+from frappe.query_builder.functions import IfNull, Sum
+from pypika.functions import NullIf
 
 from sth.controllers.status_updater import StatusUpdater
 from sth.utils.cost_center import pastikan_induk
@@ -374,6 +375,8 @@ class DataPenyemaianBibit(StatusUpdater):
 def select_pengeluaran_barang_item(voucher_no):
 	prec = frappe.qb.DocType("Pengeluaran Barang Item")
 	item = frappe.qb.DocType("Item")
+	# penyemaian dihitung dalam satuan stok
+	sisa = prec.jumlah * IfNull(NullIf(prec.conversion_factor, 0), 1) - prec.penyemaian_qty
 
 	return (
 		frappe.qb.from_(prec)
@@ -382,11 +385,11 @@ def select_pengeluaran_barang_item(voucher_no):
 			prec.name.as_("detail_name"),
 			prec.kode_barang,
 			item.item_name,
-			(prec.jumlah - prec.penyemaian_qty).as_("jumlah")
+			sisa.as_("jumlah")
 		)
 		.where(
 			(prec.parent == voucher_no)
-			& ((prec.jumlah - prec.penyemaian_qty) > 0)
+			& (sisa > 0)
 		)
 	).run(as_dict=1)
 

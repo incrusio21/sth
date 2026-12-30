@@ -6,8 +6,16 @@ from frappe.model.document import Document
 from frappe.model.mapper import get_mapped_doc
 from frappe.utils import flt
 
+from sth.procurement_sth.utils import (
+	TOLERANSI_JUMLAH,
+	faktor_konversi,
+	isi_faktor_konversi,
+	jumlah_stok,
+)
+
 class ReturKeGudang(Document):
 	def validate(self):
+		isi_faktor_konversi(self)
 		self.validate_qty()
 
 	def on_submit(self):
@@ -32,16 +40,25 @@ class ReturKeGudang(Document):
 			if flt(row.jumlah) == 0:
 				frappe.throw(f"Jumlah barang {row.nama_barang} tidak boleh 0")
 			
-			if row.jumlah > row.jumlah_maksimal:
+			# jumlah_maksimal ditarik dalam satuan baris pengeluarannya
+			maksimal = flt(row.jumlah_maksimal) * faktor_konversi(self.baris_pengeluaran(row))
+			if jumlah_stok(row) > maksimal + TOLERANSI_JUMLAH:
 				frappe.throw(f"Jumlah barang melebihi maksimal yang dikembalikan")
 			
 
 
+	def baris_pengeluaran(self, row):
+		return frappe.db.get_value(
+			"Pengeluaran Barang Item", row.reference, ["jumlah_retur", "conversion_factor"], as_dict=True
+		) or frappe._dict()
+
 	def update_items_return(self,method):
+		"""jumlah_retur dicatat dalam satuan baris pengeluarannya."""
 		for row in self.items:
-			jumlah_retur = frappe.db.get_value("Pengeluaran Barang Item",row.reference,"jumlah_retur")
-			
-			jumlah_retur = jumlah_retur + row.jumlah if method == "submit" else jumlah_retur - row.jumlah
+			pengeluaran = self.baris_pengeluaran(row)
+			retur = jumlah_stok(row) / faktor_konversi(pengeluaran)
+			arah = 1 if method == "submit" else -1
+			jumlah_retur = flt(flt(pengeluaran.jumlah_retur) + arah * retur, 9)
 			frappe.db.set_value("Pengeluaran Barang Item",row.reference,"jumlah_retur",jumlah_retur,update_modified=False)
 		
 		frappe.get_doc("Pengeluaran Barang",self.no_pengeluaran).update_return_percentage()
@@ -53,7 +70,7 @@ class ReturKeGudang(Document):
 		if not self.validate_document_pengeluaran():
 			return
 
-		items = frappe.get_all("Pengeluaran Barang Item",{"parent":self.no_pengeluaran},["kode_barang","satuan","(jumlah - jumlah_retur) as jumlah","(jumlah - jumlah_retur) as jumlah_maksimal","blok as kode_blok","name as reference","jumlah as jumlah_pengeluaran"])
+		items = frappe.get_all("Pengeluaran Barang Item",{"parent":self.no_pengeluaran},["kode_barang","satuan","conversion_factor","(jumlah - jumlah_retur) as jumlah","(jumlah - jumlah_retur) as jumlah_maksimal","blok as kode_blok","name as reference","jumlah as jumlah_pengeluaran"])
 
 		for row in items:
 			child = self.append("items",row)

@@ -895,7 +895,7 @@ def get_pengeluaran_barang_bibit(doctype, txt, searchfield, start, page_len, fil
             pb.pt_pemilik_barang = %(company)s
             AND pb.docstatus = 1
             AND pbi.sub_unit LIKE %(sub_unit)s
-            AND (pbi.jumlah - pbi.penyemaian_qty) > 0
+            AND (pbi.jumlah * IFNULL(NULLIF(pbi.conversion_factor, 0), 1) - pbi.penyemaian_qty) > 0
             AND pb.name LIKE %(txt)s
         ORDER BY
             pb.name

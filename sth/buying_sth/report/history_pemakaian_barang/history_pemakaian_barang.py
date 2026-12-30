@@ -76,7 +76,7 @@ def get_data(filters,months):
 
 	query = frappe.db.sql("""
 		SELECT pbi.`kode_barang`, i.`item_name` AS nama_barang, MONTH(pb.`tanggal`) AS bulan,
-		SUM(pbi.`jumlah`) AS jumlah 
+		SUM(pbi.`jumlah` * IFNULL(NULLIF(pbi.conversion_factor, 0), 1)) AS jumlah 
 		FROM `tabPengeluaran Barang Item` pbi
 		JOIN `tabPengeluaran Barang` pb ON pb.`name` = pbi.`parent`
 		LEFT JOIN `tabAlat Berat Dan Kendaraan` k ON pbi.`kendaraan` = k.`name`

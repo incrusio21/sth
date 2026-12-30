@@ -6,6 +6,7 @@ from sth.legal import get_legal_settings
 from sth.controllers.item_default_unit import get_item_default
 from sth.legal.custom.tax_validation import set_pajak_purchase_invoice
 from sth.legal.custom.potongan_uang_muka_dp import siapkan_potongan_saat_mapping
+from sth.procurement_sth.utils import jumlah_stok
 
 import frappe
 from frappe import _, throw
@@ -1239,7 +1240,7 @@ def make_purchase_invoice(source_name, target_doc=None, args=None, selected_item
 				item = frappe.db.get_value(
 					"Pengeluaran Barang Item",
 					item_name,
-					["kode_barang", "item_name", "jumlah", "account", "parent"],
+					["kode_barang", "item_name", "jumlah", "conversion_factor", "account", "parent"],
 					as_dict=True,
 				)
 				if not item:
@@ -1263,9 +1264,10 @@ def make_purchase_invoice(source_name, target_doc=None, args=None, selected_item
 				doclist.append("purchase_invoice_pengeluaran_barang", {
 					"kode_barang": item.kode_barang,
 					"nama_barang": item.item_name,
-					"qty": item.jumlah,
+					# rate di bawah per satuan stok, jadi qty-nya juga
+					"qty": jumlah_stok(item),
 					"rate": rate,
-					"amount": item.jumlah * rate,
+					"amount": jumlah_stok(item) * rate,
 					"account": item.account,
 					"pengeluaran_barang_item": item_name,
 				})
@@ -1349,10 +1351,14 @@ def get_unclaimed_pengeluaran_barang_items(bapp):
 	items = frappe.get_all(
 		"Pengeluaran Barang Item",
 		filters=filters,
-		fields=["name", "kode_barang", "item_name", "jumlah", "satuan", "account", "parent"],
+		fields=["name", "kode_barang", "item_name", "jumlah", "satuan", "conversion_factor", "account", "parent"],
 	)
 
 	for item in items:
+		# valuation_rate per satuan stok, jadi jumlah dan satuannya ikut satuan stok
+		item["jumlah"] = jumlah_stok(item)
+		item["satuan"] = frappe.db.get_value("Item", item["kode_barang"], "stock_uom")
+
 		# item_name dari Item master
 		item["item_name"] = frappe.db.get_value("Item", item["kode_barang"], "item_name") or item.get("item_name") or ""
 
