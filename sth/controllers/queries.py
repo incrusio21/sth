@@ -571,6 +571,25 @@ def get_items_query(doctype, txt, searchfield, start, page_len, filters):
  
 @frappe.whitelist()
 @frappe.validate_and_sanitize_search_inputs
+def item_uom_query(doctype, txt, searchfield, start, page_len, filters):
+	"""Satuan yang punya konversi di master Item. Dipasang filter_link_bawaan.js."""
+	item_code = (filters or {}).get("item_code")
+	if not item_code:
+		return []
+
+	return frappe.get_all(
+		"UOM Conversion Detail",
+		filters={"parenttype": "Item", "parent": item_code, "uom": ["like", f"%{txt}%"]},
+		fields=["uom"],
+		order_by="idx",
+		limit_start=start,
+		limit_page_length=page_len,
+		as_list=True,
+	)
+
+
+@frappe.whitelist()
+@frappe.validate_and_sanitize_search_inputs
 def get_expense_claim_type(doctype, txt, searchfield, start, page_len, filters):
 	return frappe.db.sql("""
 		SELECT name
