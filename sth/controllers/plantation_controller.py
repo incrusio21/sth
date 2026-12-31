@@ -174,11 +174,27 @@ def fetch_kegiatan_company(kegiatan, company, unit=None, divisi=None, blok=None,
         by_level.setdefault(tuple(r.get(f) or "" for f in KEGIATAN_COMPANY_LEVELS), r)
 
     values = (unit or "", divisi or "", blok or "")
+    cocok = []
     for depth in range(len(values), -1, -1):
         if not all(values[:depth]):
             continue
         row = by_level.get(values[:depth] + ("",) * (len(values) - depth))
         if row:
-            return frappe._dict({f: row.get(f) for f in fields})
+            cocok.append(row)
 
-    return None
+    if not cocok:
+        return None
+
+    # "account as kegiatan_account" muncul di hasil query sebagai kegiatan_account,
+    # jadi nilainya harus dibaca dan dikembalikan lewat nama aliasnya
+    kolom = {f.split(" as ")[-1].strip(): f.split(" as ")[0].strip() for f in fields}
+    nilai = frappe._dict({alias: cocok[0].get(alias) for alias in kolom})
+
+    # Akun yang kosong di baris terpilih diambil dari baris lain company yang sama:
+    # tingkat yang lebih umum dulu, lalu baris mana pun sesuai urutan tabel. Hanya
+    # akun, karena tarif dan basis memang berbeda per unit dan 0 bisa disengaja.
+    for alias, asal in kolom.items():
+        if asal == "account" and not nilai[alias]:
+            nilai[alias] = next((r[alias] for r in [*cocok, *rows] if r.get(alias)), None)
+
+    return nilai

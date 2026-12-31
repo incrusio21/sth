@@ -185,7 +185,7 @@ class RencanaKerjaHarian(PlantationController):
 			row = baris[idx]
 			if row.kegiatan not in akun:
 				akun[row.kegiatan] = (fetch_kegiatan_company(
-					row.kegiatan, self.company, self.unit, ["account"]
+					row.kegiatan, self.company, self.unit, fieldname=["account"]
 				) or {}).get("account")
 
 			items.append({
@@ -250,7 +250,7 @@ class RencanaKerjaHarian(PlantationController):
 				frappe.db.get_value("Kategori Kegiatan", row.kategori_kegiatan, "is_bibitan")
 			) if row.kategori_kegiatan else 0
 
-			basis = fetch_kegiatan_company(row.kegiatan, self.company, self.unit, list(FIELD_BASIS_KEGIATAN))
+			basis = fetch_kegiatan_company(row.kegiatan, self.company, self.unit, fieldname=list(FIELD_BASIS_KEGIATAN))
 			if not basis:
 				frappe.throw(
 					_("Baris {0}: Kegiatan {1} belum punya baris untuk Company {2} di tabel "
