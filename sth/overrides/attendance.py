@@ -50,12 +50,38 @@ def normalisasi_status(doc):
 	dipilih di EPCS. Status yang bukan Leave Type dibiarkan, supaya
 	validate_status yang menolaknya.
 	"""
+	ikuti_leave_type_kalau_absent(doc)
+
 	if doc.status in STATUS_ATTENDANCE or not doc.status:
 		return
 
 	if frappe.db.exists("Leave Type", doc.status):
 		doc.leave_type = doc.status
 		doc.status = "On Leave"
+
+
+def ikuti_leave_type_kalau_absent(doc):
+	"""Kiriman API berstatus Absent yang membawa Leave Type jadi On Leave.
+
+	Dua keterangan itu bertentangan, dan HRMS tidak bisa menghitungnya: Salary
+	Slip mencari Leave Type baris Absent di daftar cuti tidak dibayar, lalu
+	KeyError untuk cuti yang dibayar. Satu baris saja menggagalkan seluruh
+	Payroll Entry (HR-ATT-2026-114205, Payroll Entry TPRE Desember 2026).
+
+	Leave Type yang dimenangkan karena lebih spesifik. Dibatasi ke user API: di
+	form, leave_type tersembunyi waktu status Absent, jadi isinya cuma sisa
+	pilihan lama dan bukan keterangan dari penggunanya.
+	"""
+	if frappe.session.user != USER_API or doc.status != "Absent" or not doc.leave_type:
+		return
+
+	# Attendance tersubmit disimpan lewat db_update() tanpa validasi Link, jadi
+	# nama yang salah harus ditolak di sini, sama seperti waktu insert.
+	if not frappe.db.exists("Leave Type", doc.leave_type):
+		frappe.throw(f"Leave Type {doc.leave_type} tidak ditemukan")
+
+	doc.status = "On Leave"
+	doc.tipe_absensi = frappe.db.get_value("Leave Type", doc.leave_type, "status_code")
 
 
 def normalisasi_company(nilai):
@@ -220,6 +246,12 @@ def perbarui_attendance(nama, kiriman):
 
 	doc = frappe.get_doc("Attendance", nama)
 	timpa_field_dari_api(doc, kiriman)
+
+	# Revisi jadi mangkir: field kosong dilewat timpa_field_dari_api, jadi Leave
+	# Type lama harus dilepas di sini. Kalau tertinggal, normalisasi_status
+	# menganggapnya bagian kiriman dan mengembalikan statusnya ke On Leave.
+	if kiriman.status == "Absent" and not kiriman.leave_type:
+		doc.leave_type = None
 
 	# Jalur Attendance tersubmit di bawah memakai db_update(), tanpa validate().
 	# Tanpa ini status kiriman ulang yang berisi nama Leave Type tersimpan apa
